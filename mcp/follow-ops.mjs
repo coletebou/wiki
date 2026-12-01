@@ -258,14 +258,23 @@ export async function proposeAdaptation({ input, source, reader, propose, parseM
   const names = behind.map((f) => `${f.repo.split('/')[1]}@${short(f.head)}`).join(', ');
   const why = String(input.summary ?? '').trim();
   if (why.length < 10) throw new FollowError('"summary" must say what in the sources changed and what that did to the page (it becomes the pull request description)');
+  // A changed file the brief could not show in full was not read, whatever the agent concluded: the proposal says
+  // so and waits for a person instead of marking the page as in step with it.
+  const brief = await adaptationBrief({ page, status, reader });
+  const unread = (brief?.sources ?? []).flatMap((s) => s.files.filter((f) => f.incomplete).map((f) => `${s.repo}: ${f.path}`));
   const result = await propose({
     title: `docs(${page.slug}): ${adapted.changed ? 'bring in step with' : 'still true as of'} ${names}`,
-    summary: [why, '', ...behind.map((f) => `- ${f.repo}: ${short(f.at)} to ${short(f.head)} (${f.changed.map((c) => c.path).join(', ')})`)].join('\n'),
+    summary: [
+      why,
+      '',
+      ...behind.map((f) => `- ${f.repo}: ${short(f.at)} to ${short(f.head)} (${f.changed.map((c) => c.path).join(', ')})`),
+      ...(unread.length ? ['', `Not shown to the agent in full, so check the page against it before merging: ${unread.join('; ')}`] : []),
+    ].join('\n'),
     dry_run: input.dry_run,
-    review: adapted.large,
+    review: adapted.large || unread.length > 0,
     changes: [{ slug: page.slug, content: adapted.content, base_sha: page.sha }],
   });
-  return { ...result, changed: adapted.changed, held_for_review: adapted.large };
+  return { ...result, changed: adapted.changed, held_for_review: adapted.large || unread.length > 0, unread };
 }
 
 /** Settle an excerpt that is held (or broken): take the source's text, keep the page's, or unlink it. */

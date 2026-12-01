@@ -174,7 +174,7 @@ async function adapt() {
         open,
       });
       const where = out.pull_request ?? `dry run, ${out.branch}`;
-      console.log(`${p.slug}: ${out.changed ? 'revised' : 'still true, moved to the new commit'}${out.held_for_review ? ' (large: waits for review)' : ''}: ${where}\n    ${reply.summary}`);
+      console.log(`${p.slug}: ${out.changed ? 'revised' : 'still true, moved to the new commit'}${out.held_for_review ? ` (${out.unread?.length ? `not shown in full: ${out.unread.join('; ')}` : 'large'}: waits for review)` : ''}: ${where}\n    ${reply.summary}`);
     } catch (error) {
       failed++;
       console.log(`${p.slug}: not adapted: ${error.message}`);
