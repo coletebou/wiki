@@ -326,18 +326,19 @@ server.registerTool(
     description:
       'Takes the revised body of a page whose sources changed (or unchanged: true when nothing in the difference bears on the page), records ' +
       'the commit it is now in step with, and opens a pull request. Refused if it touches a <ColesTake>, an <Excerpt>, a <Price /> or a ' +
-      '<Diagram />. A revision that rewrites most of the page is opened for review instead of merging itself.',
+      '<Diagram />. A revision that rewrites a large part of the page is opened for review instead of merging itself.',
     inputSchema: {
       page: z.string().min(1).describe('Slug, title or alias'),
       body: z.string().optional().describe('The whole revised body: everything after the frontmatter'),
       unchanged: z.boolean().optional().describe('True when the page needs no change'),
       summary: z.string().min(10).describe('What changed in the sources and what that did to the page; becomes the pull request description'),
       base_sha: z.string().optional().describe('The sha the brief gave; refused if the page changed since'),
+      heads: z.record(z.string(), z.string()).describe('The brief\'s "heads": the commit of each repository the revision was made against; refused if a source moved again since'),
       dry_run: dryRun,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   },
-  async (input) => guarded(async () => proposeAdaptation({ input, source, reader: await reader(), ...(await proposer(input.dry_run)) })),
+  async (input) => guarded(async () => proposeAdaptation({ input, source, reader: await reader(), parseMdx: (b) => mdx.parse(b), ...(await proposer(input.dry_run)) })),
 );
 
 server.registerTool(

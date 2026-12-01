@@ -72,7 +72,7 @@ hand. `link_source` reads the files and records it.
 When a followed file changes, the page is *behind*. An agent asks for the difference (`adaptation_brief`), changes
 only what the difference makes untrue, and proposes the result (`propose_adaptation`). If nothing in the difference
 bears on what the page says, it says so, and only `at` moves. An adaptation never changes a `<ColesTake>`, an
-`<Excerpt>`, a `<Price />` or a `<Diagram />`, and one that rewrites more than half of a page is opened for review
+`<Excerpt>`, a `<Price />` or a `<Diagram />`, and one that rewrites a large part of a page (more than about a third of its words) is opened for review
 instead of merging itself.
 
 **`<Excerpt>`** quotes a slice of one file, word for word, and is kept in step with it:

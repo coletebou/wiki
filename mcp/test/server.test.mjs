@@ -140,7 +140,7 @@ test('the follow tools refuse what they may not read or write before asking GitH
   assert.equal(pattern.isError, true);
   assert.match(pattern.content[0].text, /a single file is needed/);
 
-  const both = await call(c, 'propose_adaptation', { page: slug, body: 'x', unchanged: true, summary: 'Both a body and unchanged.', dry_run: true });
+  const both = await call(c, 'propose_adaptation', { page: slug, body: 'x', unchanged: true, heads: {}, summary: 'Both a body and unchanged.', dry_run: true });
   assert.equal(both.isError, true);
   assert.match(both.content[0].text, /not both or neither/);
 

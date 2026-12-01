@@ -124,6 +124,9 @@ test('one page the checks refuse does not hold back the rest of a sync', async (
   assert.deepEqual(sent, [['clean']]);
 });
 
+// proposeAdaptation as the server calls it: with the MDX parser, and the brief's heads unless a test gives its own.
+const adaptOp = (o) => proposeAdaptation({ parseMdx: (b) => mdx.parse(b), ...o, input: { heads: { [DX]: B }, ...o.input } });
+
 test('an adaptation is briefed, guarded and proposed', async () => {
   const { source, reader, propose, proposals } = setup(wiki());
   const brief = await briefFor({ input: { page: 'prose' }, source, reader });
@@ -133,7 +136,7 @@ test('an adaptation is briefed, guarded and proposed', async () => {
   await assert.rejects(briefFor({ input: { page: 'plain' }, source, reader }), /follows nothing/);
 
   const body = 'The prefix is Ctrl-b, and b is bound too.\n\n<ColesTake>\n\nKeep it.\n\n</ColesTake>\n';
-  const revised = await proposeAdaptation({ input: { page: 'prose', base_sha: brief.sha, body, summary: 'The config gained a binding for b; the page now says so.' }, source, reader, propose, now: NOW });
+  const revised = await adaptOp({ input: { page: 'prose', base_sha: brief.sha, body, summary: 'The config gained a binding for b; the page now says so.' }, source, reader, propose, now: NOW });
   assert.deepEqual([revised.changed, revised.held_for_review], [true, false]);
   const sent = proposals.at(-1).input;
   assert.equal(sent.title, `docs(prose): bring in step with dx@${B.slice(0, 7)}`);
@@ -141,25 +144,25 @@ test('an adaptation is briefed, guarded and proposed', async () => {
   assert.match(sent.changes[0].content, /\nupdated: 2026-12-01\n/);
   assert.equal(sent.review, false);
 
-  const same = await proposeAdaptation({ input: { page: 'prose', unchanged: true, summary: 'Only a binding the page never mentions was added.' }, source, reader, propose, now: NOW });
+  const same = await adaptOp({ input: { page: 'prose', unchanged: true, summary: 'Only a binding the page never mentions was added.' }, source, reader, propose, now: NOW });
   assert.equal(same.changed, false);
   assert.match(proposals.at(-1).input.title, /still true as of dx@/);
   assert.match(proposals.at(-1).input.changes[0].content, /\nupdated: 2026-10-28\n/);
 
   const big = `${body}\n${Array.from({ length: 30 }, (_, i) => `A new paragraph, number ${i}.`).join('\n\n')}\n`;
-  const large = await proposeAdaptation({ input: { page: 'prose', body: big, summary: 'A rewrite of most of the page from the new config.' }, source, reader, propose, now: NOW });
+  const large = await adaptOp({ input: { page: 'prose', body: big, summary: 'A rewrite of most of the page from the new config.' }, source, reader, propose, now: NOW });
   assert.equal(large.held_for_review, true);
   assert.equal(proposals.at(-1).out.review, true, 'a large revision is opened without the auto-merge label');
 
-  const refuse = (input, want) => assert.rejects(proposeAdaptation({ input: { page: 'prose', summary: 'A summary of the change made.', ...input }, source, reader, propose, now: NOW }), want);
+  const refuse = (input, want) => assert.rejects(adaptOp({ input: { page: 'prose', summary: 'A summary of the change made.', ...input }, source, reader, propose, now: NOW }), want);
   await refuse({ body: body.replace('Keep it.', 'Drop it.') }, (e) => /ColesTake/.test(e.details.join('\n')));
   await refuse({ body, unchanged: true }, /not both or neither/);
   await refuse({}, /not both or neither/);
   await refuse({ body, base_sha: '9'.repeat(40) }, /changed since the brief/);
   await refuse({ body, summary: 'short' }, /"summary" must say/);
   await refuse({ body: `${body}\nSee [[no-such-page]].\n` }, /does not pass the wiki's checks/);
-  await assert.rejects(proposeAdaptation({ input: { page: 'steady', unchanged: true, summary: 'Nothing changed at all here.' }, source, reader, propose }), /nothing to adapt/);
-  await assert.rejects(proposeAdaptation({ input: { page: 'prose', unchanged: true, summary: 'Nothing changed at all here.' }, source, reader, propose, open: new Map([['content/prose.mdx', 7]]) }), /#7 already changes prose/);
+  await assert.rejects(adaptOp({ input: { page: 'steady', unchanged: true, summary: 'Nothing changed at all here.' }, source, reader, propose }), /nothing to adapt/);
+  await assert.rejects(adaptOp({ input: { page: 'prose', unchanged: true, summary: 'Nothing changed at all here.' }, source, reader, propose, open: new Map([['content/prose.mdx', 7]]) }), /#7 already changes prose/);
 });
 
 test('linking reads the source first', async () => {
@@ -206,4 +209,17 @@ test('open proposals are read from the agent-edit branches', async () => {
   };
   assert.deepEqual([...(await openProposals({ request, repo: { owner: 'o', name: 'n' } }))], [['content/tmux.mdx', 4]]);
   assert.equal((await openProposals({ request: null, repo: {} })).size, 0);
+});
+
+test('an adaptation records the commit the agent read, not one that arrived since', async () => {
+  const { source, reader, propose } = setup(wiki());
+  const brief = await briefFor({ input: { page: 'prose' }, source, reader });
+  assert.deepEqual(brief.heads, { [DX]: B });
+  const body = 'The prefix is Ctrl-b, and b is bound too.\n\n<ColesTake>\n\nKeep it.\n\n</ColesTake>\n';
+  const go = (heads) => proposeAdaptation({ input: { page: 'prose', body, heads, summary: 'The config gained a binding for b; the page now says so.' }, source, reader, propose, parseMdx: (b) => mdx.parse(b), now: NOW });
+  assert.equal((await go(brief.heads)).changed, true);
+  // The source moved again while the agent worked: what it never read is not marked as handled.
+  await assert.rejects(go({ [DX]: A }), /moved again since the brief/);
+  await assert.rejects(go(undefined), /"heads"/);
+  await assert.rejects(go({}), /"heads"/);
 });

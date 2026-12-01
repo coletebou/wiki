@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createProcessor } from '@mdx-js/mdx';
 import {
-  FollowError, LARGE_CHANGE, adaptPage, adapterPrompt, changeRatio, changedPaths, digest, excerptBlock, excerptState, findExcerpts, globToRegExp, langOf,
+  FollowError, LARGE_CHANGE, adaptPage, adapterPrompt, changeOf, changeRatio, changedPaths, digest, excerptBlock, excerptState, findExcerpts, globToRegExp, langOf,
   matchPaths, newExcerpt, parseAdapterReply, pathProblem, protectedParts, refreshExcerpts, resolveExcerpt, setFollows, setUpdated, sliceSource, validateFollows,
 } from '../lib/follow.mjs';
 import { adaptationBrief, createReader, followStatus } from '../lib/follow-reader.mjs';
@@ -191,26 +191,27 @@ test('an adaptation moves `at`, and may not touch what is protected', () => {
   assert.match(still.content, /\nupdated: 2026-10-28\n/, 'a page that did not change keeps its date');
   assert.equal(still.content.replace(B, A), p.source);
 
-  const revised = adaptPage(p, { body: body.replace('Ctrl-b', 'Ctrl-a'), heads, now: NOW });
+  const revised = adaptPage(p, { body: body.replace('Ctrl-b', 'Ctrl-a'), heads, now: NOW, parseMdx });
   assert.equal(revised.changed, true);
   assert.equal(revised.large, false);
   assert.match(revised.content, /\nupdated: 2026-12-01\n[\s\S]*Prefix is Ctrl-a\./);
   assert.deepEqual(parseFrontmatter(revised.content).data.title, 'tmux');
 
-  const refused = (next, want) => assert.throws(() => adaptPage(p, { body: next, heads, now: NOW }), (e) => e instanceof FollowError && want.test(e.details.join('\n')));
+  const refused = (next, want) => assert.throws(() => adaptPage(p, { body: next, heads, now: NOW, parseMdx }), (e) => e instanceof FollowError && want.test(e.details.join('\n')));
   refused(body.replace('Keep the stock prefix.', 'Change the prefix.'), /ColesTake/);
   refused(body.replace(/<ColesTake>[\s\S]*<\/ColesTake>\n\n/, ''), /ColesTake/);
   refused(body.replace('echo a', 'echo b'), /Excerpt/);
   refused(body.replace('<Price id="x" />', '$5'), /Price/);
-  assert.throws(() => adaptPage(p, { body: '   \n', heads, now: NOW }), /empty/);
-  assert.throws(() => adaptPage(p, { body: `---\ntitle: x\n---\n${body}`, heads, now: NOW }), /body only/);
-  assert.throws(() => adaptPage(page('none'), { heads, now: NOW }), /follows nothing/);
+  assert.throws(() => adaptPage(p, { body: '   \n', heads, now: NOW, parseMdx }), /empty/);
+  assert.throws(() => adaptPage(p, { body: `---\ntitle: x\n---\n${body}`, heads, now: NOW, parseMdx }), /body only/);
+  assert.throws(() => adaptPage(page('none'), { heads, now: NOW, parseMdx }), /follows nothing/);
 
-  const rewritten = adaptPage(p, { body: `${body}\n${Array.from({ length: 40 }, (_, i) => `New line ${i}.`).join('\n\n')}\n`, heads, now: NOW });
+  const rewritten = adaptPage(p, { body: `${body}\n${Array.from({ length: 40 }, (_, i) => `New line ${i}.`).join('\n\n')}\n`, heads, now: NOW, parseMdx });
   assert.equal(rewritten.large, true);
   assert.ok(changeRatio('a\nb\nc', 'a\nb\nc') === 0 && changeRatio('a', 'b') === 1 && LARGE_CHANGE > 0);
+  assert.deepEqual(changeOf('one two three', 'one 2 three'), { ratio: 1 - 4 / 6, words: 2 });
   // A component named inside a code block is not a component.
-  assert.deepEqual(protectedParts('```mdx\n<ColesTake>\nx\n</ColesTake>\n<Price id="y" />\n```\n').takes, []);
+  assert.deepEqual(protectedParts('```mdx\n<ColesTake>\nx\n</ColesTake>\n<Price id="y" />\n```\n', parseMdx).takes, []);
 });
 
 test('the page rules know an excerpt and a follows list', async () => {
@@ -335,4 +336,72 @@ test('the brief for an agent carries the difference and the file as it is now', 
   const instep = page('instep', { follows: [{ repo: DX, paths: ['base/aliases.sh'], at: A }] });
   assert.equal(await adaptationBrief({ page: instep, status: (await followStatus({ pages: [instep], reader }))[0], reader }), null);
   assert.equal(await reader.commitBefore(DX, '2026-10-28T23:59:59Z'), A);
+});
+
+// ── Found by review: each of these passed before it was fixed ─────────────────────────────────────────────────────
+
+const parseMdx = (b) => createProcessor({ format: 'mdx' }).parse(b);
+
+test('a protected part cannot be hidden in a comment and replaced beside it', () => {
+  const excerpt = newExcerpt({ repo: DX, path: 'a.sh', at: A, text: 'echo a' });
+  const body = `Prefix is Ctrl-b.\n\n<ColesTake>\n\nKeep the stock prefix.\n\n</ColesTake>\n\nIt costs <Price id="x" />.\n\n${excerpt}\n\nEnd.\n`;
+  const p = page('tmux', { follows: [{ repo: DX, paths: ['base/tmux.conf'], at: A }], body });
+  const heads = new Map([[DX, B]]);
+  const refused = (next, want) => assert.throws(() => adaptPage(p, { body: next, heads, now: NOW, parseMdx }), (e) => e instanceof FollowError && want.test((e.details ?? [e.message]).join('\n')), next.slice(0, 80));
+  // The old take kept as a comment, a new one written with a space the pattern did not match.
+  refused(body.replace(/<ColesTake>[\s\S]*<\/ColesTake>/, '{/* <ColesTake>\n\nKeep the stock prefix.\n\n</ColesTake> */}\n\n<ColesTake >\n\nChange the prefix.\n\n</ColesTake>'), /ColesTake/);
+  // A take invented where there was none, hidden the same way.
+  refused(`${body}\n<ColesTake >\n\nAn opinion Cole never gave.\n\n</ColesTake>\n`, /ColesTake/);
+  // A price swapped behind a comment.
+  refused(body.replace('<Price id="x" />', '{/* <Price id="x" /> */}<Price id="y"></Price>'), /Price/);
+  // An excerpt moved into a comment, so it is no longer on the page.
+  refused(body.replace(excerpt, `{/* ${excerpt} */}`), /Excerpt/);
+  // A revision that leaves them alone still passes, wherever the words around them move.
+  assert.equal(adaptPage(p, { body: body.replace('Ctrl-b', 'Ctrl-a').replace('End.', 'The end.'), heads, now: NOW, parseMdx }).changed, true);
+  assert.throws(() => adaptPage(p, { body, heads, now: NOW }), /parser/);
+});
+
+test('a rewrite cannot pass as a small change by keeping the same lines', () => {
+  const lines = ['The prefix key is Ctrl-b.', 'Alt keys move between windows.', 'A new window opens on the same server.', 'The mouse selects and copies.',
+    'Splits inherit the working folder.', 'Sessions are restored after a restart.', 'The status line shows each agent.', 'Plugins load from one manager.'];
+  assert.ok(changeRatio(lines.join('\n'), [...lines].reverse().join('\n')) > LARGE_CHANGE, 'every line moved');
+  const long = `${'The prefix key is Ctrl-b and it is pressed before every other key in the keymap. '.repeat(8)}`;
+  const page6 = ['One.', 'Two.', long, 'Four.', 'Five.', 'Six.'];
+  const rewritten = [...page6];
+  rewritten[2] = 'Nothing here is what the page said before; it now describes another program entirely. '.repeat(8);
+  assert.ok(changeRatio(page6.join('\n'), rewritten.join('\n')) > LARGE_CHANGE, 'one long paragraph replaced');
+  // A sentence added to a re-wrapped paragraph is still a small change.
+  const para = 'Alt bindings only work if the terminal sends Alt as a modifier. Two settings make that true on every machine Cole uses. '.repeat(6);
+  assert.ok(changeRatio(para.replace(/(.{100})/g, '$1\n'), `${para} One more sentence about tmux 3.5.`.replace(/(.{90})/g, '$1\n')) < 0.15);
+});
+
+test('setFollows keeps a comment inside its block and quotes names YAML would misread', () => {
+  const base = page('tmux').source;
+  const commented = base.replace('table: shell\n', `follows:\n  - repo: ${DX}\n    paths: [a]\n    at: ${A}\n# the drover files\n  - repo: coletebou/drover\n    paths: [b]\n    at: ${B}\ntable: shell\n`);
+  const kept = setFollows(commented, [{ repo: DX, paths: ['a'], at: A }]);
+  assert.deepEqual(parseFrontmatter(kept).data.follows, [{ repo: DX, paths: ['a'], at: A }]);
+  assert.equal(parseFrontmatter(kept).data.table, 'shell');
+  const odd = ['@types/x', 'null', '1e3', 'true', '.github/workflows/ci.yml', 'base/tmux.conf'];
+  assert.deepEqual(parseFrontmatter(setFollows(base, [{ repo: DX, paths: odd, at: A }])).data.follows[0].paths, odd);
+});
+
+test('the reader checks a commit and a path itself before asking GitHub for them', async () => {
+  const gh = world();
+  const reader = createReader({ request: gh.request });
+  const away = '../../../../coletebou/drover/git/trees/main';
+  await assert.rejects(reader.tree(DX, away), /not a commit id/);
+  await assert.rejects(reader.file(DX, A, '../../../coletebou/drover/contents/README.md'), /may not climb out/);
+  await assert.rejects(reader.file(DX, 'main', 'base/tmux.conf'), /not a commit id/);
+  await assert.rejects(reader.compare(DX, A, `${B}/../../x`), /not a commit id/);
+  await assert.rejects(reader.commitBefore(DX, 'yesterday&sha=x'), /not a date/);
+  assert.ok(!gh.calls.some((c) => c.includes('drover') || c.includes('..')), gh.calls.join('\n'));
+  // A page that carries such values is broken, and nothing is asked on its behalf.
+  const before = gh.calls.length;
+  const evil = [
+    { slug: 'evil', data: { follows: [{ repo: DX, paths: ['base/tmux.conf'], at: away }] }, body: '' },
+    { slug: 'evil2', data: {}, body: `<Excerpt repo="${DX}" path="../../../coletebou/drover/contents/README.md" at="${A}" hash="${'0'.repeat(16)}">\n\n\`\`\`\nx\n\`\`\`\n\n</Excerpt>\n` },
+  ];
+  const status = await followStatus({ pages: evil, reader });
+  assert.deepEqual(status.map((s) => s.state), ['broken', 'broken']);
+  assert.deepEqual(gh.calls.slice(before).filter((c) => !/^GET \/repos\/coletebou\/dx(\/branches\/master)?$/.test(c)), []);
 });

@@ -169,9 +169,10 @@ async function adapt() {
       const brief = await briefFor({ input: { page: p.slug }, source, reader });
       const reply = parseAdapterReply(await runAgent(adapterPrompt(brief)));
       const out = await proposeAdaptation({
-        input: { page: p.slug, base_sha: brief.sha, summary: reply.summary, dry_run: dryRun, ...(reply.unchanged ? { unchanged: true } : { body: reply.body }) },
+        input: { page: p.slug, base_sha: brief.sha, heads: brief.heads, summary: reply.summary, dry_run: dryRun, ...(reply.unchanged ? { unchanged: true } : { body: reply.body }) },
         source,
         reader,
+        parseMdx: (b) => mdx.parse(b),
         propose,
         open,
       });

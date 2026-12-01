@@ -221,7 +221,7 @@ export async function briefFor({ input, source, reader }) {
  * Take an agent's revision of a page whose sources changed (or its word that nothing needed changing), move each `at`
  * to the commit it was revised against, and propose it. A revision that rewrites most of the page waits for review.
  */
-export async function proposeAdaptation({ input, source, reader, propose, open = new Map(), now = new Date() }) {
+export async function proposeAdaptation({ input, source, reader, propose, parseMdx, open = new Map(), now = new Date() }) {
   const { pages } = await source.load({ fresh: true });
   const page = need(pages, input.page);
   if ((input.body === undefined) === !input.unchanged) throw new FollowError('give either "body" (the revised page body) or "unchanged": true, not both or neither');
@@ -231,8 +231,15 @@ export async function proposeAdaptation({ input, source, reader, propose, open =
   const [status] = await followStatus({ pages, reader, only: [page.slug] });
   const behind = (status?.follows ?? []).filter((f) => f.state === 'behind');
   if (!behind.length) throw new FollowError(`${page.slug} is in step with everything it follows; there is nothing to adapt`);
+  // The page is brought in step with the commits the agent read (the brief's `heads`), which must still be the head:
+  // a change that arrived since was not read, and is not marked as if it had been.
+  const given = input.heads && typeof input.heads === 'object' ? input.heads : {};
+  for (const f of behind) {
+    if (typeof given[f.repo] !== 'string') throw new FollowError(`"heads" must give the commit of ${f.repo} the brief was made at (the brief's "heads")`);
+    if (given[f.repo] !== f.head) throw new FollowError(`${f.repo} moved again since the brief (${short(given[f.repo])} then, ${short(f.head)} now); ask for the brief again`);
+  }
   const heads = new Map(behind.map((f) => [f.repo, f.head]));
-  const adapted = adaptPage(page, { body: input.unchanged ? undefined : input.body, heads, now });
+  const adapted = adaptPage(page, { body: input.unchanged ? undefined : input.body, heads, now, parseMdx });
   const names = behind.map((f) => `${f.repo.split('/')[1]}@${short(f.head)}`).join(', ');
   const why = String(input.summary ?? '').trim();
   if (why.length < 10) throw new FollowError('"summary" must say what in the sources changed and what that did to the page (it becomes the pull request description)');
