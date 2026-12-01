@@ -206,6 +206,21 @@ export async function syncSources({ input = {}, source, reader, propose, open = 
   return out;
 }
 
+/**
+ * Which pages a run of adaptations takes: the first `limit` that are free. A page whose pull request is still open is
+ * set aside before the limit is applied, so one unmerged proposal never stalls a run of one page at a time.
+ */
+export function adaptationQueue({ behind, open = new Map(), limit }) {
+  const pr = (p) => open.get(`content/${p.slug}.mdx`);
+  const free = behind.filter((p) => pr(p) === undefined);
+  const todo = free.slice(0, limit);
+  return {
+    todo,
+    waiting: behind.filter((p) => pr(p) !== undefined).map((p) => ({ slug: p.slug, pull_request: pr(p) })),
+    left: free.length - todo.length,
+  };
+}
+
 /** What an agent needs to revise one page's prose from the files it follows, or why there is nothing to revise. */
 export async function briefFor({ input, source, reader }) {
   const { pages } = await source.load({ fresh: true });

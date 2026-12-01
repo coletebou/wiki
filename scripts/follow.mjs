@@ -27,7 +27,7 @@ import { FOLLOW_REPOS, FollowError, adapterPrompt, matchPaths, parseAdapterReply
 import { createReader } from '../lib/follow-reader.mjs';
 import { parseFrontmatter } from '../lib/frontmatter.mjs';
 import { loadDenyList, scanText } from '../lib/safety.mjs';
-import { briefFor, openProposals, proposeAdaptation, sourceStatus, statusReport, syncSources } from '../mcp/follow-ops.mjs';
+import { adaptationQueue, briefFor, openProposals, proposeAdaptation, sourceStatus, statusReport, syncSources } from '../mcp/follow-ops.mjs';
 import { createGitHub, resolveToken } from '../mcp/github.mjs';
 import { ProposalError, proposeEdit } from '../mcp/propose.mjs';
 import { createSource } from '../mcp/wiki-source.mjs';
@@ -156,16 +156,13 @@ async function seed() {
 async function adapt() {
   const status = await sourceStatus({ source, reader, only: slugs });
   const behind = status.pages.filter((p) => p.follows.some((f) => f.state === 'behind'));
-  const todo = behind.slice(0, limit);
-  if (!todo.length) return console.log('no page\'s prose is behind its sources');
+  if (!behind.length) return console.log('no page\'s prose is behind its sources');
   const { propose, open } = await proposer();
+  const { todo, waiting, left } = adaptationQueue({ behind, open, limit });
+  for (const w of waiting) console.log(`${w.slug}: waiting on pull request #${w.pull_request}`);
   let failed = 0;
   for (const p of todo) {
     try {
-      if (open.has(`content/${p.slug}.mdx`)) {
-        console.log(`${p.slug}: waiting on pull request #${open.get(`content/${p.slug}.mdx`)}`);
-        continue;
-      }
       const brief = await briefFor({ input: { page: p.slug }, source, reader });
       const reply = parseAdapterReply(await runAgent(adapterPrompt(brief)));
       const out = await proposeAdaptation({
@@ -184,7 +181,7 @@ async function adapt() {
       for (const d of error.details ?? []) console.log(`    - ${d}`);
     }
   }
-  if (behind.length > todo.length) console.log(`\n${behind.length - todo.length} more behind; raise --limit to take them`);
+  if (left) console.log(`\n${left} more behind; raise --limit to take them`);
   if (failed) process.exitCode = 1;
 }
 

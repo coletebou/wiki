@@ -7,7 +7,7 @@ import { FollowError, digest, excerptBlock, findExcerpts, newExcerpt } from '../
 import { createReader } from '../../lib/follow-reader.mjs';
 import { bodyOf } from '../../lib/wikilinks.mjs';
 import { fakeGitHub, sha } from '../../test/helpers/fake-github.mjs';
-import { briefFor, linkSource, openProposals, proposeAdaptation, readSource, resolveSource, sourceStatus, statusReport, syncSources } from '../follow-ops.mjs';
+import { adaptationQueue, briefFor, linkSource, openProposals, proposeAdaptation, readSource, resolveSource, sourceStatus, statusReport, syncSources } from '../follow-ops.mjs';
 import { parseFrontmatter } from '../frontmatter.mjs';
 import { proposeEdit } from '../propose.mjs';
 import { blobSha } from '../wiki-source.mjs';
@@ -222,4 +222,15 @@ test('an adaptation records the commit the agent read, not one that arrived sinc
   await assert.rejects(go({ [DX]: A }), /moved again since the brief/);
   await assert.rejects(go(undefined), /"heads"/);
   await assert.rejects(go({}), /"heads"/);
+});
+
+test('a page waiting on its pull request does not use up the limit', () => {
+  const behind = ['a', 'b', 'c', 'd'].map((slug) => ({ slug }));
+  const open = new Map([['content/a.mdx', 7], ['content/c.mdx', 9]]);
+  const q = adaptationQueue({ behind, open, limit: 1 });
+  // One page a run: the first that is free, not the first in the list.
+  assert.deepEqual(q.todo.map((p) => p.slug), ['b']);
+  assert.deepEqual(q.waiting, [{ slug: 'a', pull_request: 7 }, { slug: 'c', pull_request: 9 }]);
+  assert.equal(q.left, 1);
+  assert.deepEqual(adaptationQueue({ behind, limit: 5 }), { todo: behind, waiting: [], left: 0 });
 });
