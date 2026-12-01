@@ -3,8 +3,8 @@ title: Editing the Wiki with Agents
 summary: The wiki's MCP server lets any agent search, read and follow backlinks across every folio, and propose edits that become pull requests, checked and merged automatically.
 table: library
 folio: 3
-aliases: [wiki mcp, the wiki's mcp, propose_edit, agent edits]
-updated: 2026-10-28
+aliases: [wiki mcp, the wiki's mcp, propose_edit, agent edits, following sources]
+updated: 2026-12-01
 sources:
   - title: Model Context Protocol specification
     url: https://modelcontextprotocol.io/specification
@@ -28,6 +28,8 @@ Cole asked for exactly that: a public wiki, an MCP so agents can edit it, and au
 | `backlinks` | Who cites a page, and what it cites. |
 | `editing_guide` | The page format, components, wiki-link syntax, tables and [[#the-public-safety-rules\|the public-safety rules]], plus the next free folio number and every price id. |
 | `propose_edit` | Changes one or more pages, or adds new ones, as a pull request labelled `agent-edit`. |
+
+Seven more tools keep pages in step with the files they describe: see [[#pages-that-follow-their-sources|pages that follow their sources]].
 
 The read tools are marked read-only in MCP terms, so a client can allow them without asking. `propose_edit` is the one that writes, and it writes only to GitHub, through a pull request.
 
@@ -78,9 +80,48 @@ The site and its repository are public, and agent edits merge without a human, s
 
 Most of these are patterns: the shapes of keys, phone numbers, addresses and [[Tailscale]]'s `100.64.0.0/10` range. Specific phrases that must never appear are kept as a deny-list of salted SHA-256 hashes, so the check can prove a phrase is absent without the repository ever containing the phrase. Its messages say what kind of thing was found and where, with the match masked, because the CI logs of a public repository are public too.
 
+## Pages that follow their sources
+
+Most of this wiki describes files: a tmux config, a status line script, a workflow. Those files change, and a page
+written from last month's version quietly becomes wrong. So a page can *follow* the files it was written from, in any
+of Cole's public repositories, and the wiki then knows the moment one of them moves.
+
+It works in two ways. A page's frontmatter can name the files it was written from, with the commit it was last in
+step with; the back of the leaf lists them under "Follows", with a link to what has changed since. And a page can
+quote a slice of a file word for word in an `<Excerpt>`, as [[tmux-keymap#making-alt-keys-work|the keymap page]] does
+with the lines that make Alt keys work.
+
+| Tool | What it does |
+|---|---|
+| `source_status` | Where every following page stands: in step, behind, held or broken. |
+| `read_source` | A file or a slice of it as it is now, with the ready-made `<Excerpt>` block that quotes it. |
+| `link_source` | Makes a page follow files, in step as of now, or stops it. |
+| `sync_sources` | Rewrites every excerpt whose file changed, word for word, as pull requests. |
+| `adaptation_brief` | For a page whose prose is behind: the commits since, each changed file's patch and current text, and the page. |
+| `propose_adaptation` | Takes the revised page, or the agent's word that nothing needed changing, and opens the pull request. |
+| `resolve_source` | Settles an excerpt that was edited in the wiki. |
+
+An excerpt is the simple case: when its file changes, the block is replaced with the file's new text. Prose takes
+judgment, so an agent does it. It reads the difference, changes only what the difference made untrue, and leaves the
+rest alone; most changes to a file need no change to the page, and then only the recorded commit moves.
+
+Three rules keep this safe on a public site that merges agent edits by itself:
+
+- **Only public sources.** A page can follow only repositories on a short list in the wiki's own code, and each is
+  checked to be public at the moment it is read. Nothing private can reach a page by this road.
+- **A hand edit is never overwritten.** Each excerpt carries a digest of the text it was last given. If someone edits
+  the block in the wiki, the digest no longer matches and the excerpt is *held*: the sync reports it and leaves it
+  alone until a person or an agent settles it, by taking the file's text, keeping the page's, or unlinking the two.
+- **Some things an adaptation may not touch.** A `<ColesTake>` is Cole's own opinion, so no revision rewrites one, and
+  the same goes for excerpts, prices and drawings. A revision that changes more than half of a page is opened for
+  review instead of merging itself.
+
+Every one of these changes is still a pull request through `propose_edit`, so it passes the same four checks as any
+other edit before it is published.
+
 ## Writing for it
 
-The page format is the same for people and agents, and [the editing guide](https://github.com/coletebou/wiki/blob/master/docs/EDITING.md) is the full reference. The short version: one `.mdx` file per page in `content/`, frontmatter with a title, a summary, a table and a unique folio, a first paragraph that says what the thing is, and `[[wiki links]]` for anything with a page of its own. Cole's opinions go in `<ColesTake>`, prices only through `<Price id="..." />`, and the interactive drawings through `<Diagram name="..." />`.
+The page format is the same for people and agents, and [the editing guide](https://github.com/coletebou/wiki/blob/master/docs/EDITING.md) is the full reference. The short version: one `.mdx` file per page in `content/`, frontmatter with a title, a summary, a table and a unique folio, a first paragraph that says what the thing is, and `[[wiki links]]` for anything with a page of its own. Cole's opinions go in `<ColesTake>`, prices only through `<Price id="..." />`, the interactive drawings through `<Diagram name="..." />`, and a quoted slice of a source file in `<Excerpt>`.
 
 Try it from Claude Code with a plain request: "using the coletebou-wiki MCP, find the page about tmux keybindings and propose a sentence explaining why prefix z sends Ctrl+Z." The agent searches, reads the page, proposes with `dry_run` to see that it passes, proposes for real, and returns the pull request's link.
 

@@ -9,6 +9,7 @@ import {
   resolveExcerpt, setFollows, sliceSource, validateFollows,
 } from '../lib/follow.mjs';
 import { adaptationBrief, followStatus } from '../lib/follow-reader.mjs';
+import { ProposalError } from './propose.mjs';
 
 const short = (sha) => String(sha ?? '').slice(0, 7);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -142,14 +143,14 @@ const waitingOn = (open, slug) => open.get(`content/${slug}.mdx`) ?? null;
 
 /**
  * Rewrite every excerpt that is behind from its source, as pull requests of at most ten pages each. Held and broken
- * excerpts are reported and left alone. Pages whose prose is behind are named: they need an agent (adaptation_brief).
+ * excerpts are reported and left alone, and so is a page whose new text the wiki's checks refuse. Pages whose prose is behind are named: they need an agent (adaptation_brief).
  */
 export async function syncSources({ input = {}, source, reader, propose, open = new Map(), now = new Date() }) {
   const { pages } = await source.load({ fresh: true });
   const slugs = input.pages?.length ? input.pages.map((n) => need(pages, n).slug) : undefined;
   const statuses = await followStatus({ pages, reader, only: slugs });
   const bySlug = new Map(pages.map((p) => [p.slug, p]));
-  const out = { refreshed: [], held: [], broken: [], waiting: [], prose_behind: [], proposals: [] };
+  const out = { refreshed: [], held: [], broken: [], waiting: [], refused: [], prose_behind: [], proposals: [] };
   const changes = [];
   for (const s of statuses) {
     for (const [i, e] of s.excerpts.entries()) {
@@ -168,21 +169,39 @@ export async function syncSources({ input = {}, source, reader, propose, open = 
       continue;
     }
     const done = s.excerpts.filter((e) => e.state === 'behind').map((e) => ({ repo: e.repo, path: e.path, at: e.head }));
-    out.refreshed.push({ slug: s.slug, excerpts: done });
     changes.push({ slug: s.slug, content: plan.content, base_sha: page.sha, done });
   }
-  for (let i = 0; i < changes.length; i += 10) {
-    const batch = changes.slice(i, i + 10);
+  const send = (batch) => {
     const count = batch.reduce((n, c) => n + c.done.length, 0);
     const lines = batch.flatMap((c) => c.done.map((d) => `- ${c.slug}: ${d.path} in ${d.repo}, as of ${short(d.at)}`));
-    out.proposals.push(
-      await propose({
-        title: `docs(${batch.length === 1 ? batch[0].slug : 'content'}): bring ${plural(count, 'excerpt')} in step with ${count === 1 ? 'its source' : 'their sources'}`,
-        summary: [`${plural(count, 'excerpt')} rewritten from ${count === 1 ? 'its source' : 'their sources'}, word for word, because the source changed.`, '', ...lines].join('\n'),
-        dry_run: input.dry_run,
-        changes: batch.map(({ slug, content, base_sha }) => ({ slug, content, base_sha })),
-      }),
-    );
+    return propose({
+      title: `docs(${batch.length === 1 ? batch[0].slug : 'content'}): bring ${plural(count, 'excerpt')} in step with ${count === 1 ? 'its source' : 'their sources'}`,
+      summary: [`${plural(count, 'excerpt')} rewritten from ${count === 1 ? 'its source' : 'their sources'}, word for word, because the source changed.`, '', ...lines].join('\n'),
+      dry_run: input.dry_run,
+      changes: batch.map(({ slug, content, base_sha }) => ({ slug, content, base_sha })),
+    });
+  };
+  const sent = (batch, proposal) => {
+    out.proposals.push(proposal);
+    for (const c of batch) out.refreshed.push({ slug: c.slug, excerpts: c.done });
+  };
+  for (let i = 0; i < changes.length; i += 10) {
+    const batch = changes.slice(i, i + 10);
+    try {
+      sent(batch, await send(batch));
+    } catch (error) {
+      if (!(error instanceof ProposalError)) throw error;
+      // One page's new text does not pass the wiki's checks (a source line the public-safety lint refuses, say).
+      // It must not hold the others back: each page is proposed by itself, and the one that fails is reported.
+      for (const c of batch) {
+        try {
+          sent([c], await send([c]));
+        } catch (one) {
+          if (!(one instanceof ProposalError)) throw one;
+          out.refused.push({ slug: c.slug, problem: one.message, details: one.details ?? [] });
+        }
+      }
+    }
   }
   return out;
 }

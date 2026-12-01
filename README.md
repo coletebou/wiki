@@ -15,13 +15,13 @@ People and agents edit it the same way: by pull request. An agent edit that pass
 | `content/*.mdx` | One page per file. Format: [docs/EDITING.md](docs/EDITING.md) |
 | `src/` | The Astro site: layouts, components, the interactive studies (`src/diagrams`), styles, routes |
 | `src/data/prices.json` | Every price on the site, with the date it was read and the vendor page it was read on |
-| `lib/` | Shared, dependency-free code: wiki links, the link graph, validation, search, the public-safety lint, and the drawing of the materials (vellum, stone, papyrus, the outlines of the leaf and the roll, the burnt edge), of each folio's illuminated initial, of Attic numerals and Roman dates, and the layout of the planisphere |
+| `lib/` | Shared, dependency-free code: wiki links, the link graph, validation, search, the public-safety lint, following sources (`follow.mjs`, `follow-reader.mjs`), and the drawing of the materials (vellum, stone, papyrus, the outlines of the leaf and the roll, the burnt edge), of each folio's illuminated initial, of Attic numerals and Roman dates, and the layout of the planisphere |
 | `mcp/` | The MCP server for agents (stdio) |
-| `scripts/` | Checks: pages, links in the built site, public safety, the deny-list tool; and how the two committed pictures were made (the frontispiece's drawing, traced from a photograph of Leonardo's sheet, and the share card) |
+| `scripts/` | Checks: pages, links in the built site, public safety, the deny-list tool; `follow.mjs`, which keeps pages in step with the files they follow; and how the two committed pictures were made (the frontispiece's drawing, traced from a photograph of Leonardo's sheet, and the share card) |
 | `test/` | Unit tests for `lib/` (`npm test`), and in `test/e2e/` the browser suites and audits |
 | `safety/denylist.json` | Salted hashes of phrases that must never be published |
 | `docs/` | The editing guide, design records and plans |
-| `.github/workflows/` | CI, agent auto-merge, the weekly external link check, the daily agent-branch cleanup |
+| `.github/workflows/` | CI, agent auto-merge, the weekly external link check, the daily agent-branch cleanup, the daily check of followed sources |
 
 ## Develop
 
@@ -55,7 +55,8 @@ against the flat paper can fail on its darkest patch, and only the painted page 
 
 ## Agents: the MCP server
 
-The server gives any MCP client `search`, `list_pages`, `read_page`, `backlinks`, `editing_guide` and `propose_edit`.
+The server gives any MCP client `search`, `list_pages`, `read_page`, `backlinks`, `editing_guide` and `propose_edit`,
+and seven tools for [pages that follow their sources](#pages-that-follow-their-sources).
 It reads the live site's `/api/wiki.json` by default (no build needed), or a local checkout with `WIKI_DIR`. Proposed
 edits are validated locally with the same rules as CI, then opened as a branch, one commit and a pull request labelled
 `agent-edit`, with your own GitHub token (`GITHUB_TOKEN` or `GH_TOKEN`, else `gh auth token`).
@@ -81,6 +82,35 @@ args = ["/home/you/code/wiki/mcp/server.mjs"]
 
 Environment: `WIKI_SITE` (default `https://wiki.coletebou.com`), `WIKI_DIR`, `WIKI_REPO` (default `coletebou/wiki`),
 `WIKI_BRANCH` (default `master`). Tests: `npm --prefix mcp test` (end to end over stdio, against this checkout).
+
+## Pages that follow their sources
+
+A page can follow files in Cole's public repositories, so it is known when the thing it describes has changed. The
+format is in [docs/EDITING.md](docs/EDITING.md#following-sources); the rules are in `lib/follow.mjs`.
+
+| What | Tool (MCP) | Terminal |
+|---|---|---|
+| Where every following page stands: in step, behind, held or broken | `source_status` | `node scripts/follow.mjs status` |
+| Read a slice of a source, with the `<Excerpt>` block that quotes it | `read_source` | |
+| Make a page follow files, or stop | `link_source` | |
+| Rewrite every excerpt whose source changed, as pull requests | `sync_sources` | `node scripts/follow.mjs sync` |
+| What changed in a page's sources, for an agent to revise it from | `adaptation_brief` | `node scripts/follow.mjs brief <slug>` |
+| Propose the revised page | `propose_adaptation` | `node scripts/follow.mjs adapt` |
+| Settle an excerpt that was edited in the wiki | `resolve_source` | |
+
+`adapt` runs a headless agent for each page whose prose is behind: it gives the agent the difference and the page,
+and proposes what comes back, after the same guards and checks an agent's own proposal gets. The agent is
+`WIKI_ADAPT_CMD`, a shell command that takes the prompt on standard input and prints the reply (default: Claude Code
+with no tools). `--dry-run` opens nothing, and `--out DIR` writes each page as it would be proposed, to read first.
+`seed` makes pages follow the files their `sources` already cite.
+
+Three things cannot happen by this road. A repository that is not on the list in `lib/follow.mjs`, or is not public
+when it is read, is never read. An excerpt edited in the wiki is held, never overwritten. And every change is a pull
+request through `propose_edit`, with the same checks and the same public-safety lint as any other edit.
+
+A daily workflow (`source-drift.yml`) only reads: it keeps one issue, "Folios behind their sources", that lists what
+needs attention, and closes it when everything is in step. Bringing pages back in step is a person's or an agent's
+call to `sync` and `adapt`, with their own GitHub login, so the pull requests are theirs.
 
 ## How a change lands
 

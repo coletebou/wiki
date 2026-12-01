@@ -10,12 +10,15 @@
 //                                                       revise each page whose prose is behind with a headless agent
 //   node scripts/follow.mjs seed [--write]              make pages follow the files their `sources` already cite
 //
+// With --out DIR, sync and adapt also write each page as they propose it into DIR (most useful with --dry-run:
+// `diff content/tmux.mdx DIR/tmux.mdx` shows what would change).
+//
 // The wiki is read from this checkout (or WIKI_DIR; `--site` reads the live site instead, which is what a job that
 // has no fresh checkout should use). Reads of GitHub and pull requests use GITHUB_TOKEN, GH_TOKEN or WIKI_GITHUB_TOKEN,
 // else `gh auth token`; status works without one. The agent `adapt` runs is WIKI_ADAPT_CMD: a shell command that
 // takes the prompt on standard input and prints the reply (default: Claude Code, headless, with no tools).
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +46,7 @@ const dryRun = flag('--dry-run');
 const write = flag('--write');
 const site = flag('--site');
 const reportFile = flag('--report', true);
+const outDir = flag('--out', true);
 const limit = Number(flag('--limit', true) ?? 5);
 const slugs = args.filter((a) => !a.startsWith('--'));
 
@@ -62,7 +66,14 @@ async function proposer() {
   if (!dryRun && !token) throw new FollowError('no GitHub token: set GITHUB_TOKEN or GH_TOKEN, or log in with `gh auth login`');
   const live = dryRun ? null : github;
   return {
-    propose: (input) => proposeEdit({ input: { ...input, dry_run: dryRun }, source, github: live, parse: parseFrontmatter, table, parseMdx: (b) => mdx.parse(b), repo }),
+    propose: async (input) => {
+      const out = await proposeEdit({ input: { ...input, dry_run: dryRun }, source, github: live, parse: parseFrontmatter, table, parseMdx: (b) => mdx.parse(b), repo });
+      if (outDir) {
+        mkdirSync(outDir, { recursive: true });
+        for (const c of input.changes) writeFileSync(path.join(outDir, `${c.slug}.mdx`), c.content);
+      }
+      return out;
+    },
     open: live ? await openProposals({ request: github.request, repo }) : new Map(),
   };
 }
@@ -198,8 +209,13 @@ try {
       for (const h of out.held) console.log(`${h.slug}: excerpt ${h.n} of ${h.path} is held: ${h.problem}`);
       for (const b of out.broken) console.log(`${b.slug}: ${b.path ?? b.repo} is broken: ${b.problem}`);
       for (const w of out.waiting) console.log(`${w.slug}: waiting on pull request #${w.pull_request}`);
+      for (const r of out.refused) {
+        console.log(`${r.slug}: not rewritten: ${r.problem}`);
+        for (const d of r.details) console.log(`    - ${d}`);
+      }
+      if (out.refused.length) process.exitCode = 1;
       for (const p of out.prose_behind) console.log(`${p.slug}: prose is behind ${p.repos.join(', ')} (run adapt)`);
-      if (!out.refreshed.length) console.log('no excerpt is behind its source');
+      if (!out.refreshed.length && !out.refused.length) console.log('no excerpt is behind its source');
     }
   } else if (command === 'brief') {
     if (slugs.length !== 1) throw new FollowError('brief takes one page');
@@ -209,7 +225,7 @@ try {
   } else if (command === 'seed') {
     await seed();
   } else {
-    console.error(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 17).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+    console.error(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 19).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
     process.exit(command ? 2 : 0);
   }
 } catch (error) {

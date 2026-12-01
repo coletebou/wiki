@@ -99,6 +99,31 @@ test('sync rewrites what is behind, holds what was edited, and names prose that 
   assert.deepEqual((await syncSources({ source: calm.source, reader: calm.reader, propose: calm.propose })).proposals, []);
 });
 
+test('one page the checks refuse does not hold back the rest of a sync', async () => {
+  // The source now holds a line the public-safety lint refuses; the other page's excerpt is clean.
+  const leak = `call ${['+1', '415', '867', '5309'].join(' ')}`;
+  const gh = fakeGitHub({ [DX]: { head: B, commits: { [A]: { 'a.sh': 'echo a\n', 'b.sh': 'echo b\n' }, [B]: { 'a.sh': `echo a\n# ${leak}\n`, 'b.sh': 'echo b2\n' } } } });
+  const pages = [
+    page('leaky', 1, { body: `Text.\n\n${newExcerpt({ repo: DX, path: 'a.sh', at: A, text: 'echo a' })}\n` }),
+    page('clean', 2, { body: `Text.\n\n${newExcerpt({ repo: DX, path: 'b.sh', at: A, text: 'echo b' })}\n` }),
+  ];
+  const source = { load: async () => ({ pages, priceIds: null }) };
+  const { loadDenyList } = await import('../../lib/safety.mjs');
+  const table = loadDenyList(new URL('../../safety/denylist.json', import.meta.url).pathname);
+  const sent = [];
+  const propose = async (input) => {
+    const out = await proposeEdit({ input: { ...input, dry_run: true }, source, github: null, parse: parseFrontmatter, table, parseMdx: (b) => mdx.parse(b), repo: { owner: 'o', name: 'n', branch: 'master' }, now: () => NOW });
+    sent.push(input.changes.map((c) => c.slug));
+    return out;
+  };
+  const out = await syncSources({ source, reader: createReader({ request: gh.request }), propose, now: NOW });
+  assert.deepEqual(out.refreshed.map((r) => r.slug), ['clean']);
+  assert.deepEqual(out.refused.map((r) => r.slug), ['leaky']);
+  assert.match(out.refused[0].details.join('\n'), /public-safety/);
+  assert.doesNotMatch(JSON.stringify(out.refused), /867/);
+  assert.deepEqual(sent, [['clean']]);
+});
+
 test('an adaptation is briefed, guarded and proposed', async () => {
   const { source, reader, propose, proposals } = setup(wiki());
   const brief = await briefFor({ input: { page: 'prose' }, source, reader });

@@ -655,6 +655,10 @@ kbd {
   font-family: var(--font-mono);
   font-size: 0.9em;
 }
+/* On the back of the leaf a followed file is named in the text's own size, not a code block's. */
+.verso .follows code {
+  font-size: 0.86em;
+}
 
 /* Tables: ruled in ink, like a ledger */
 .table-wrap {

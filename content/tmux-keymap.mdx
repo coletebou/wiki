@@ -6,7 +6,7 @@ summary: >-
 table: shell
 folio: 12
 aliases: [tmux key bindings, tmux bindings]
-updated: 2026-10-28
+updated: 2026-12-01
 sources:
   - title: tmux(1) manual
     url: https://man.openbsd.org/tmux.1
@@ -279,6 +279,21 @@ Alt bindings only work if the terminal sends Alt as a modifier. Two settings mak
 - **Inside tmux,** the config turns on extended keys in the CSI u format (`extended-keys on`,
   `extended-keys-format csi-u`). Without it, Ghostty's encodings for Alt and Ctrl combinations leak into panes as
   literal escape characters instead of reaching the program.
+
+Those lines, word for word from the config:
+
+<Excerpt repo="coletebou/dx" path="base/tmux.conf" from="# Extended keyboard protocol" to="# OSC 8 hyperlinks" at="0e72bfd8fe99551d6aa5458973256a16bf6eb181" hash="07ec01035902fe4f">
+
+```tmux
+# Extended keyboard protocol (CSI u / kitty keyboard). Without this,
+# Ghostty's Alt/Ctrl+<key> encodings leak into tmux panes as literal
+# escape chars instead of being delivered to the focused program.
+set -s extended-keys on
+set -s extended-keys-format csi-u
+set -as terminal-features 'xterm*:extkeys'
+```
+
+</Excerpt>
 
 On the phone, [[termius]] has Alt in its extra key row. On a board like Cole's
 [[mechanical-keyboard|mechanical keyboard]], the Mac and Windows switch remaps the modifier row: Option and Command for
