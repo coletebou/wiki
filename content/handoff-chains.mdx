@@ -16,6 +16,13 @@ sources:
     url: https://github.com/coletebou/agent-skills/blob/main/skills/handoff/SKILL.md
   - title: Claude Code sessions
     url: https://code.claude.com/docs/en/sessions
+follows:
+  - repo: coletebou/dx
+    paths: [docs/handoff.md, plugins/session/skills/fresh-session-handoff/SKILL.md]
+    at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
+  - repo: coletebou/agent-skills
+    paths: [skills/handoff/SKILL.md]
+    at: c6f58bdd4a3a31b324ef21be96f6c4c626fbaa88
 ---
 
 A handoff chain is how a long [[claude-code|Claude Code]] session passes its open work to a fresh session before its

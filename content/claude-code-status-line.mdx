@@ -18,6 +18,10 @@ sources:
     url: https://github.com/coletebou/dx/blob/master/base/claude/track-cwd.sh
   - title: issue-focus-hook.sh
     url: https://github.com/coletebou/dx/blob/master/base/claude/issue-focus-hook.sh
+follows:
+  - repo: coletebou/dx
+    paths: [base/claude/issue-focus-hook.sh, base/claude/statusline.sh, base/claude/statusline.test.sh, base/claude/track-cwd.sh]
+    at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
 ---
 
 Under every [[claude-code|Claude Code]] session, Cole's status line packs the session's state into one row: which

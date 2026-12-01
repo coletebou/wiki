@@ -18,6 +18,10 @@ sources:
     url: https://github.com/coletebou/dx/blob/master/base/tmux-vitals.sh
   - title: tmux(1) manual, STATUS LINE and FORMATS
     url: https://man.openbsd.org/tmux.1
+follows:
+  - repo: coletebou/dx
+    paths: [base/tmux-agent-activity.sh, base/tmux-vitals.sh, base/tmux-windows-active.sh, base/tmux.conf]
+    at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
 ---
 
 Cole's [[tmux]] status bar has two rows. The first answers "where am I": which machine, which session, and every window
