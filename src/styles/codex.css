@@ -658,6 +658,8 @@ kbd {
 /* On the back of the leaf a followed file is named in the text's own size, not a code block's. */
 .verso .follows code {
   font-size: 0.86em;
+  /* A long path breaks where it must, so a narrow column never pushes the page sideways. */
+  overflow-wrap: anywhere;
 }
 
 /* Tables: ruled in ink, like a ledger */
