@@ -7,6 +7,7 @@ import Device from '../components/Device.astro';
 import ColesTake from '../components/ColesTake.astro';
 import Initial from '../components/Initial.astro';
 import Diagram from '../components/Diagram.astro';
+import Excerpt from '../components/Excerpt.astro';
 import InkStroke from '../components/InkStroke.astro';
 import Marginalia from '../components/Marginalia.astro';
 import Price from '../components/Price.astro';
@@ -27,7 +28,7 @@ const page = bySlug.get(slug!)!;
 const { Content, headings: rendered } = await render(page);
 // Astro names a heading's id `slug`; the contents want { depth, text, id }.
 const headings = rendered.map((h) => ({ depth: h.depth, text: h.text, id: h.slug }));
-const { title, summary, folio, table: tableId, updated } = page.data;
+const { title, summary, folio, table: tableId, updated, follows } = page.data;
 const table = tableOf(tableId);
 const index = pages.indexOf(page);
 const citedBy = (graph.backlinks.get(page.id) ?? []).map((s: string) => bySlug.get(s)!).filter(Boolean);
@@ -88,6 +89,7 @@ const structured = [
           <p class="meta-line" data-pagefind-ignore>
             <span>{folioLabel(folio)}</span><span>{lines.toLocaleString('en-US')} stichoi</span><span>emended {emended}</span>
             {citedBy.length > 0 && <a href="#cited-by">cited by {citedBy.length}</a>}
+            {follows.length > 0 && <a href="#follows">follows {follows.map((f) => f.repo.split('/')[1]).join(', ')}</a>}
             <button type="button" class="resume" data-resume hidden></button>
           </p>
           {/* The seeker's labels for a result, as attributes: text here would be indexed as part of the folio. */}
@@ -98,7 +100,7 @@ const structured = [
         <Capitula variant="inline" headings={headings} />
         <div class="prose">
           {initial && <Initial letter={initial} />}
-          <Content components={{ ColesTake, Price, Diagram, table: Table }} />
+          <Content components={{ ColesTake, Price, Diagram, Excerpt, table: Table }} />
         </div>
         {/* The scribe's last line under a text: here ends the leaf. Ornament, so a reader is not told it twice. */}
         <p class="explicit" aria-hidden="true" data-pagefind-ignore>Explicit folium {roman(folio)}</p>

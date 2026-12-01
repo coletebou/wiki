@@ -22,6 +22,10 @@ sources:
     url: https://learn.microsoft.com/en-us/windows/wsl/systemd
   - title: Cole's WSL role file (public copy in dx)
     url: https://github.com/coletebou/dx/blob/master/roles/local/wsl.sh
+follows:
+  - repo: coletebou/dx
+    paths: [roles/local/wsl.sh]
+    at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
 ---
 
 WSL, the Windows Subsystem for Linux, runs a real Linux system inside Windows, with no dual boot and no virtual machine

@@ -18,6 +18,10 @@ sources:
     url: https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers
   - title: Drover's signed workflow, which uploads to TestFlight (Cole's public repo)
     url: https://github.com/coletebou/drover/blob/master/.github/workflows/signed.yml
+follows:
+  - repo: coletebou/drover
+    paths: [.github/workflows/signed.yml]
+    at: bae29e01b6f30600caadca75919814f8a6be9920
 ---
 
 TestFlight is Apple's beta testing service. You upload a build to [[app-store-connect|App Store Connect]], put it in

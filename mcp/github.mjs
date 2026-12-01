@@ -1,5 +1,6 @@
 // A small GitHub REST client for proposing edits, authenticated as the caller: GITHUB_TOKEN, GH_TOKEN or
 // WIKI_GITHUB_TOKEN from the environment, else whatever `gh auth token` prints. The token is never logged or returned.
+// Without a token it still reads what is public (the repositories pages follow), at GitHub's lower anonymous limit.
 import { execFile } from 'node:child_process';
 
 export class GitHubError extends Error {
@@ -20,14 +21,14 @@ export async function resolveToken(env = process.env) {
   return env.GITHUB_TOKEN || env.GH_TOKEN || env.WIKI_GITHUB_TOKEN || (await ghAuthToken());
 }
 
-/** @param {{ token: string, fetchImpl?: typeof fetch, api?: string }} o */
+/** @param {{ token?: string | null, fetchImpl?: typeof fetch, api?: string }} o */
 export function createGitHub({ token, fetchImpl = fetch, api = 'https://api.github.com' }) {
   async function request(method, route, body) {
     const res = await fetchImpl(`${api}${route}`, {
       method,
       headers: {
         accept: 'application/vnd.github+json',
-        authorization: `Bearer ${token}`,
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
         'x-github-api-version': '2022-11-28',
         'user-agent': 'coletebou-wiki-mcp',
         ...(body ? { 'content-type': 'application/json' } : {}),

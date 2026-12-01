@@ -21,6 +21,10 @@ updated: 2026-10-28                # the day of the last real change
 sources:                           # optional: public references, official documentation first
   - title: git-worktree(1)
     url: https://git-scm.com/docs/git-worktree
+follows:                           # optional: the files this page was written from; see "Following sources"
+  - repo: coletebou/dx
+    paths: [docs/workflow/parallel.md, scripts/wt-helper]
+    at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
 ---
 ```
 
@@ -52,6 +56,48 @@ The body is MDX: Markdown that can hold a few components.
 | `<ColesTake>...</ColesTake>` | Cole's own opinion, set apart. Markdown inside; leave a blank line after the opening tag and before the closing one. Only opinions Cole actually holds. |
 | `<Price id="vercel-pro" />` | Any price. It prints the amount, the date it was read and a link to the vendor's page, from `src/data/prices.json`. Never type a price as plain text. A new price is a new entry in that file, read on the vendor's own page. |
 | `<Diagram name="..." />` | One of the interactive studies: `tmux-keymap`, `agent-fleet` (with `scene="hooks"`, `messaging`, `handoff`, `parking` or `brain`), `worktree-fanout`, `observability`, `cloudflare-front-door`, `cost-calculator`. |
+| `<Excerpt ...>` | A slice of a file in one of Cole's public repositories, quoted word for word and kept in step with it. See "Following sources". |
+
+## Following sources
+
+A page can follow the files it was written from. When one of them changes, the page is known to be behind, and it is
+brought back in step: quoted text is rewritten word for word, and an agent revises the prose from the difference. Only
+files in Cole's own public repositories can be followed (the list is `FOLLOW_REPOS` in `lib/follow.mjs`), and a
+repository is read only while it is public.
+
+**`follows` in the frontmatter** names the files a page was written from. `paths` may use `*` within a name and `**`
+for any number of folders. `at` is the commit of that repository the page was last in step with: never write it by
+hand. `link_source` reads the files and records it.
+
+When a followed file changes, the page is *behind*. An agent asks for the difference (`adaptation_brief`), changes
+only what the difference makes untrue, and proposes the result (`propose_adaptation`). If nothing in the difference
+bears on what the page says, it says so, and only `at` moves. An adaptation never changes a `<ColesTake>`, an
+`<Excerpt>`, a `<Price />` or a `<Diagram />`, and one that rewrites a large part of a page (more than about a third of its words) is opened for review
+instead of merging itself.
+
+**`<Excerpt>`** quotes a slice of one file, word for word, and is kept in step with it:
+
+````mdx
+<Excerpt repo="coletebou/dx" path="base/tmux.conf" from="# Extended keyboard protocol" to="# OSC 8 hyperlinks" at="0e72bfd8fe99551d6aa5458973256a16bf6eb181" hash="07ec01035902fe4f">
+
+```tmux
+set -s extended-keys on
+```
+
+</Excerpt>
+````
+
+- Get the block from `read_source` and paste it in; never type `at` or `hash`.
+- `from` is text found in exactly one line of the file: the slice starts at that line. `to` is text of a later line:
+  the slice stops before it. Leave both out to quote a whole short file. An excerpt holds at most 120 lines.
+- The form is fixed, so the block can be found and rewritten: the opening tag on one line at the start of a line, a
+  blank line, one fenced code block, a blank line, the closing tag.
+- `sync_sources` rewrites the block when the file changes. If you edit the block by hand it no longer matches its
+  `hash` and is *held*: the sync leaves it alone until someone settles it with `resolve_source`, which takes the
+  source's text, keeps the page's, or unlinks it into an ordinary code block.
+
+`source_status` (or `node scripts/follow.mjs status`) says where every following page stands: in step, behind, held,
+or broken (a followed file or an anchor is gone).
 
 ## Voice
 

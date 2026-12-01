@@ -1,0 +1,61 @@
+# Pages can follow files in Cole's public repositories (lib/follow.mjs). Once a day this reads those repositories and
+# says which pages are behind, held or broken, in one issue that it keeps up to date and closes when every page is in
+# step. It only reads and reports: it opens no pull request and changes no page. Bringing a page back in step is done
+# with scripts/follow.mjs or the MCP server, by a person or an agent with their own login.
+name: source-drift
+
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: source-drift
+  cancel-in-progress: true
+
+jobs:
+  source-drift:
+    name: source-drift
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    env:
+      REPO: ${{ github.repository }}
+      TITLE: Folios behind their sources
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The token is given only to the two steps that need it, never to the install and its packages' scripts.
+      - name: Where every following page stands
+        id: status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/follow.mjs status --report "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the issue in step with the report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ATTENTION: ${{ steps.status.outputs.attention }}
+        run: |
+          number=$(gh issue list --repo "$REPO" --state open --limit 100 --json number,title \
+            --jq "map(select(.title == \"$TITLE\")) | .[0].number // empty")
+          if [ "${ATTENTION:-0}" -gt 0 ]; then
+            if [ -n "$number" ]; then
+              gh issue edit "$number" --repo "$REPO" --body-file "$RUNNER_TEMP/report.md"
+            else
+              gh issue create --repo "$REPO" --title "$TITLE" --body-file "$RUNNER_TEMP/report.md"
+            fi
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --repo "$REPO" --comment "Every folio is in step with its sources."
+          fi
