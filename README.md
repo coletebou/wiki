@@ -25,7 +25,8 @@ People and agents edit it the same way: by pull request. An agent edit that pass
 
 ## Develop
 
-Node.js 22.12 or later.
+Node.js 22.22.2+ or 24.15+, and npm 12 (`npm install -g npm@12`; Node does not bundle it yet, and an older npm
+stops with `EBADDEVENGINES`).
 
 ```sh
 npm ci
@@ -63,6 +64,7 @@ edits are validated locally with the same rules as CI, then opened as a branch, 
 
 ```sh
 git clone https://github.com/coletebou/wiki.git ~/code/wiki
+npm install -g npm@12                 # once: the server pins npm 12, which Node does not bundle yet
 npm --prefix ~/code/wiki/mcp install
 ```
 
