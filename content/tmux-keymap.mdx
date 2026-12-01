@@ -282,14 +282,17 @@ Alt bindings only work if the terminal sends Alt as a modifier. Two settings mak
 
 Those lines, word for word from the config:
 
-<Excerpt repo="coletebou/dx" path="base/tmux.conf" from="# Extended keyboard protocol" to="# OSC 8 hyperlinks" at="0e72bfd8fe99551d6aa5458973256a16bf6eb181" hash="07ec01035902fe4f">
+<Excerpt repo="coletebou/dx" path="base/tmux.conf" from="# Extended keyboard protocol" to="# OSC 8 hyperlinks" at="f8b3aa77d72ead83b981f71f1bb590bc06c2b9dc" hash="508d97eaeda8f7f9">
 
 ```tmux
 # Extended keyboard protocol (CSI u / kitty keyboard). Without this,
 # Ghostty's Alt/Ctrl+<key> encodings leak into tmux panes as literal
 # escape chars instead of being delivered to the focused program.
 set -s extended-keys on
-set -s extended-keys-format csi-u
+# extended-keys-format arrived in tmux 3.5. -q keeps 3.4 (this config's floor)
+# from printing "invalid option" on every load; 3.4 still passes extended keys
+# through, in the xterm modifyOtherKeys encoding instead of CSI u.
+set -sq extended-keys-format csi-u
 set -as terminal-features 'xterm*:extkeys'
 ```
 
