@@ -6,7 +6,15 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22.12"
+    "node": "^22.22.2 || >=24.15.0"
+  },
+  "packageManager": "npm@12.2.3",
+  "devEngines": {
+    "packageManager": {
+      "name": "npm",
+      "version": "^12.2.3",
+      "onFail": "error"
+    }
   },
   "scripts": {
     "dev": "astro dev",
