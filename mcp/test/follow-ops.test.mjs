@@ -7,7 +7,7 @@ import { FollowError, digest, excerptBlock, findExcerpts, newExcerpt } from '../
 import { createReader } from '../../lib/follow-reader.mjs';
 import { bodyOf } from '../../lib/wikilinks.mjs';
 import { fakeGitHub, sha } from '../../test/helpers/fake-github.mjs';
-import { briefFor, linkSource, openProposals, proposeAdaptation, readSource, resolveSource, sourceStatus, statusReport, syncSources } from '../follow-ops.mjs';
+import { adaptationQueue, briefFor, linkSource, openProposals, proposeAdaptation, readSource, resolveSource, sourceStatus, statusReport, syncSources } from '../follow-ops.mjs';
 import { parseFrontmatter } from '../frontmatter.mjs';
 import { proposeEdit } from '../propose.mjs';
 import { blobSha } from '../wiki-source.mjs';
@@ -222,4 +222,42 @@ test('an adaptation records the commit the agent read, not one that arrived sinc
   await assert.rejects(go({ [DX]: A }), /moved again since the brief/);
   await assert.rejects(go(undefined), /"heads"/);
   await assert.rejects(go({}), /"heads"/);
+});
+
+test('a page waiting on its pull request does not use up the limit', () => {
+  const behind = ['a', 'b', 'c', 'd'].map((slug) => ({ slug }));
+  const open = new Map([['content/a.mdx', 7], ['content/c.mdx', 9]]);
+  const q = adaptationQueue({ behind, open, limit: 1 });
+  // One page a run: the first that is free, not the first in the list.
+  assert.deepEqual(q.todo.map((p) => p.slug), ['b']);
+  assert.deepEqual(q.waiting, [{ slug: 'a', pull_request: 7 }, { slug: 'c', pull_request: 9 }]);
+  assert.equal(q.left, 1);
+  assert.deepEqual(adaptationQueue({ behind, limit: 5 }), { todo: behind, waiting: [], left: 0 });
+});
+
+test('a file GitHub gives no patch for is still shown to the agent, and one too large to show holds the page for review', async () => {
+  const noPatch = (a, b) => {
+    const gh = fakeGitHub({ [DX]: { head: B, patches: false, commits: { [A]: { 'base/tmux.conf': a }, [B]: { 'base/tmux.conf': b } } } });
+    const s = setup(wiki());
+    return { ...s, reader: createReader({ request: gh.request }) };
+  };
+  // GitHub leaves patches out of a large comparison: the difference is worked out here instead.
+  const small = noPatch(CONF_A, CONF_B);
+  const [file] = (await briefFor({ input: { page: 'prose' }, source: small.source, reader: small.reader })).sources[0].files;
+  assert.match(file.patch, /^\+bind b$/m);
+  assert.equal(file.incomplete, false);
+  const ok = await adaptOp({ input: { page: 'prose', unchanged: true, summary: 'Only a binding the page never mentions was added.' }, ...small });
+  assert.deepEqual([ok.held_for_review, ok.unread], [false, []]);
+
+  // A file that is both too long to send whole and changed too much to send as a difference was not read:
+  // the page is not quietly marked as in step with it.
+  const long = (word) => `${Array.from({ length: 3000 }, (_, i) => `${word} line ${i} ${'x'.repeat(40)}`).join('\n')}\n`;
+  const huge = noPatch(long('old'), long('new'));
+  const [cutFile] = (await briefFor({ input: { page: 'prose' }, source: huge.source, reader: huge.reader })).sources[0].files;
+  assert.deepEqual([cutFile.current, cutFile.patch_cut, cutFile.incomplete], [null, true, true]);
+  const held = await adaptOp({ input: { page: 'prose', unchanged: true, summary: 'Nothing in what was shown bears on the page.' }, ...huge });
+  assert.deepEqual([held.held_for_review, held.unread], [true, ['coletebou/dx: base/tmux.conf']]);
+  const sent = huge.proposals.at(-1);
+  assert.equal(sent.out.review, true, 'opened without the auto-merge label');
+  assert.match(sent.input.summary, /not shown to the agent in full[^\n]*base\/tmux\.conf/i);
 });

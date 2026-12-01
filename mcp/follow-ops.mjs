@@ -206,6 +206,21 @@ export async function syncSources({ input = {}, source, reader, propose, open = 
   return out;
 }
 
+/**
+ * Which pages a run of adaptations takes: the first `limit` that are free. A page whose pull request is still open is
+ * set aside before the limit is applied, so one unmerged proposal never stalls a run of one page at a time.
+ */
+export function adaptationQueue({ behind, open = new Map(), limit }) {
+  const pr = (p) => open.get(`content/${p.slug}.mdx`);
+  const free = behind.filter((p) => pr(p) === undefined);
+  const todo = free.slice(0, limit);
+  return {
+    todo,
+    waiting: behind.filter((p) => pr(p) !== undefined).map((p) => ({ slug: p.slug, pull_request: pr(p) })),
+    left: free.length - todo.length,
+  };
+}
+
 /** What an agent needs to revise one page's prose from the files it follows, or why there is nothing to revise. */
 export async function briefFor({ input, source, reader }) {
   const { pages } = await source.load({ fresh: true });
@@ -243,14 +258,23 @@ export async function proposeAdaptation({ input, source, reader, propose, parseM
   const names = behind.map((f) => `${f.repo.split('/')[1]}@${short(f.head)}`).join(', ');
   const why = String(input.summary ?? '').trim();
   if (why.length < 10) throw new FollowError('"summary" must say what in the sources changed and what that did to the page (it becomes the pull request description)');
+  // A changed file the brief could not show in full was not read, whatever the agent concluded: the proposal says
+  // so and waits for a person instead of marking the page as in step with it.
+  const brief = await adaptationBrief({ page, status, reader });
+  const unread = (brief?.sources ?? []).flatMap((s) => s.files.filter((f) => f.incomplete).map((f) => `${s.repo}: ${f.path}`));
   const result = await propose({
     title: `docs(${page.slug}): ${adapted.changed ? 'bring in step with' : 'still true as of'} ${names}`,
-    summary: [why, '', ...behind.map((f) => `- ${f.repo}: ${short(f.at)} to ${short(f.head)} (${f.changed.map((c) => c.path).join(', ')})`)].join('\n'),
+    summary: [
+      why,
+      '',
+      ...behind.map((f) => `- ${f.repo}: ${short(f.at)} to ${short(f.head)} (${f.changed.map((c) => c.path).join(', ')})`),
+      ...(unread.length ? ['', `Not shown to the agent in full, so check the page against it before merging: ${unread.join('; ')}`] : []),
+    ].join('\n'),
     dry_run: input.dry_run,
-    review: adapted.large,
+    review: adapted.large || unread.length > 0,
     changes: [{ slug: page.slug, content: adapted.content, base_sha: page.sha }],
   });
-  return { ...result, changed: adapted.changed, held_for_review: adapted.large };
+  return { ...result, changed: adapted.changed, held_for_review: adapted.large || unread.length > 0, unread };
 }
 
 /** Settle an excerpt that is held (or broken): take the source's text, keep the page's, or unlink it. */

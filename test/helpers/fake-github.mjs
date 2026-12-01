@@ -7,7 +7,8 @@ const blob = (text) => createHash('sha1').update(`blob ${Buffer.byteLength(text)
 const notFound = () => Object.assign(new Error('GitHub: 404 Not Found'), { status: 404 });
 
 /**
- * @param {Record<string, { private?: boolean, branch?: string, head: string, commits: Record<string, Record<string, string>>, dates?: Record<string, string> }>} repos
+ * @param {Record<string, { private?: boolean, branch?: string, head: string, commits: Record<string, Record<string, string>>, dates?: Record<string, string>, patches?: boolean }>} repos
+ *   patches: false leaves the patch out of every compared file, as GitHub does when a comparison is large
  * @returns {{ request: (method: string, route: string) => Promise<any>, calls: string[] }}
  */
 export function fakeGitHub(repos) {
@@ -38,7 +39,7 @@ export function fakeGitHub(repos) {
       if (!a || !b) throw notFound();
       const files = [...new Set([...Object.keys(a), ...Object.keys(b)])]
         .filter((p) => a[p] !== b[p])
-        .map((p) => ({ filename: p, status: a[p] === undefined ? 'added' : b[p] === undefined ? 'removed' : 'modified', patch: `@@ ${p} @@\n-${a[p] ?? ''}\n+${b[p] ?? ''}` }));
+        .map((p) => ({ filename: p, status: a[p] === undefined ? 'added' : b[p] === undefined ? 'removed' : 'modified', ...(repo.patches === false ? {} : { patch: `@@ ${p} @@\n-${a[p] ?? ''}\n+${b[p] ?? ''}` }) }));
       return { total_commits: 1, commits: [{ sha: to, commit: { message: 'change the files\n\nbody', committer: { date: '2026-11-01T00:00:00Z' } } }], files };
     }
     if (rest === '/commits') {

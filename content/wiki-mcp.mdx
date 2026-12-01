@@ -105,7 +105,7 @@ An excerpt is the simple case: when its file changes, the block is replaced with
 judgment, so an agent does it. It reads the difference, changes only what the difference made untrue, and leaves the
 rest alone; most changes to a file need no change to the page, and then only the recorded commit moves.
 
-Three rules keep this safe on a public site that merges agent edits by itself:
+Four rules keep this safe on a public site that merges agent edits by itself:
 
 - **Only public sources.** A page can follow only repositories on a short list in the wiki's own code, and each is
   checked to be public at the moment it is read. Nothing private can reach a page by this road.
@@ -115,6 +115,8 @@ Three rules keep this safe on a public site that merges agent edits by itself:
 - **Some things an adaptation may not touch.** A `<ColesTake>` is Cole's own opinion, so no revision rewrites one, and
   the same goes for excerpts, prices and drawings. A revision that rewrites a large part of a page is opened for
   review instead of merging itself.
+- **A page is not marked in step with a file nobody read.** If a changed file is too large to show the agent in
+  full, the proposal names it and waits for a person.
 
 Every one of these changes is still a pull request through `propose_edit`, so it passes the same four checks as any
 other edit before it is published.

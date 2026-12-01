@@ -326,7 +326,8 @@ server.registerTool(
     description:
       'Takes the revised body of a page whose sources changed (or unchanged: true when nothing in the difference bears on the page), records ' +
       'the commit it is now in step with, and opens a pull request. Refused if it touches a <ColesTake>, an <Excerpt>, a <Price /> or a ' +
-      '<Diagram />. A revision that rewrites a large part of the page is opened for review instead of merging itself.',
+      '<Diagram />. A revision that rewrites a large part of the page, or one where a changed file was too large to show in full (marked ' +
+      'incomplete in the brief), is opened for review instead of merging itself.',
     inputSchema: {
       page: z.string().min(1).describe('Slug, title or alias'),
       body: z.string().optional().describe('The whole revised body: everything after the frontmatter'),

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createProcessor } from '@mdx-js/mdx';
 import {
-  FollowError, LARGE_CHANGE, adaptPage, adapterPrompt, changeOf, changeRatio, changedPaths, digest, excerptBlock, excerptState, findExcerpts, globToRegExp, langOf,
+  FollowError, LARGE_CHANGE, adaptPage, adapterPrompt, changeOf, changeRatio, changedPaths, digest, excerptBlock, excerptState, findExcerpts, globToRegExp, langOf, lineDiff,
   matchPaths, newExcerpt, parseAdapterReply, pathProblem, protectedParts, refreshExcerpts, resolveExcerpt, setFollows, setUpdated, sliceSource, validateFollows,
 } from '../lib/follow.mjs';
 import { adaptationBrief, createReader, followStatus } from '../lib/follow-reader.mjs';
@@ -404,4 +404,16 @@ test('the reader checks a commit and a path itself before asking GitHub for them
   const status = await followStatus({ pages: evil, reader });
   assert.deepEqual(status.map((s) => s.state), ['broken', 'broken']);
   assert.deepEqual(gh.calls.slice(before).filter((c) => !/^GET \/repos\/coletebou\/dx(\/branches\/master)?$/.test(c)), []);
+});
+
+test('a line diff shows what was added and removed, with a little around it', () => {
+  const lines = (n, change = {}) => `${Array.from({ length: n }, (_, i) => change[i + 1] ?? `line ${i + 1}`).join('\n')}\n`;
+  assert.equal(lineDiff(lines(30), lines(30)), '');
+  const d = lineDiff(lines(30), `${lines(30, { 3: 'three' })}last\n`);
+  // Two changes far apart are two hunks, each with two lines either side and its place in both files.
+  assert.equal(d, ['@@ -1,5 +1,5 @@', ' line 1', ' line 2', '-line 3', '+three', ' line 4', ' line 5', '@@ -29,2 +29,3 @@', ' line 29', ' line 30', '+last'].join('\n'));
+  assert.equal(lineDiff('', 'a\nb\n'), '@@ -0,0 +1,2 @@\n+a\n+b');
+  assert.equal(lineDiff('a\r\nb\r\n', 'a\nb\n'), '', 'line endings are not a change');
+  // Too much to compare line by line: no diff, and the caller says the file was not shown in full.
+  assert.equal(lineDiff(lines(50, { 1: 'x' }), lines(50, { 50: 'y' }), { max: 100 }), null);
 });

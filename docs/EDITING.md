@@ -72,8 +72,9 @@ hand. `link_source` reads the files and records it.
 When a followed file changes, the page is *behind*. An agent asks for the difference (`adaptation_brief`), changes
 only what the difference makes untrue, and proposes the result (`propose_adaptation`). If nothing in the difference
 bears on what the page says, it says so, and only `at` moves. An adaptation never changes a `<ColesTake>`, an
-`<Excerpt>`, a `<Price />` or a `<Diagram />`, and one that rewrites a large part of a page (more than about a third of its words) is opened for review
-instead of merging itself.
+`<Excerpt>`, a `<Price />` or a `<Diagram />`. Two kinds are opened for review instead of merging themselves: one that
+rewrites a large part of a page (more than about a third of its words), and one where a changed file was too large to
+show the agent in full (the brief marks that file `incomplete`, and the pull request names it).
 
 **`<Excerpt>`** quotes a slice of one file, word for word, and is kept in step with it:
 
