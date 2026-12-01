@@ -1,0 +1,22 @@
+---
+// A slice of a file in one of Cole's repositories, quoted word for word and kept in step with it (lib/follow.mjs).
+// The block itself is the page's own text, written there by the sync; this sets under it where it was read, at which
+// commit, so a reader can open the file exactly as it stood. Used in MDX as <Excerpt repo path at hash>...</Excerpt>.
+import { blobUrl } from '../../lib/follow.mjs';
+
+interface Props {
+  repo: string;
+  path: string;
+  from?: string;
+  to?: string;
+  at: string;
+  hash: string;
+}
+const { repo, path, at } = Astro.props;
+---
+<figure class="excerpt">
+  <slot />
+  <figcaption data-pagefind-ignore>
+    From <a href={blobUrl(repo, at, path)} rel="noopener"><code>{path}</code></a> in {repo.split('/')[1]}, as it stood at <span class="commit">{at.slice(0, 7)}</span>, and kept in step with it.
+  </figcaption>
+</figure>

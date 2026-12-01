@@ -1,6 +1,7 @@
 // propose_edit: turn an agent's change to one or more pages into a branch, one commit and a pull request labelled
 // agent-edit, through the GitHub API with the caller's own token. Everything is validated here first, with the same
 // rules CI applies (lib/validate.mjs), and nothing that fails the public-safety lint is ever sent to GitHub.
+import { digest, findExcerpts } from '../lib/follow.mjs';
 import { bodyOf } from '../lib/wikilinks.mjs';
 import { scanText } from '../lib/safety.mjs';
 import { SLUG, globalProblems, validatePages } from '../lib/validate.mjs';
@@ -33,7 +34,8 @@ const encodePath = (p) => p.split('/').map(encodeURIComponent).join('/');
 
 /**
  * @param {object} o
- * @param {{ title?: string, summary: string, changes: { slug: string, content?: string, edits?: { find: string, replace: string }[], create?: boolean, base_sha?: string }[], dry_run?: boolean }} o.input
+ * @param {{ title?: string, summary: string, changes: { slug: string, content?: string, edits?: { find: string, replace: string }[], create?: boolean, base_sha?: string }[], dry_run?: boolean, review?: boolean }} o.input
+ *   review: open the pull request without the agent-edit label, so it waits for a person instead of merging itself
  * @param {{ load: (o?: object) => Promise<{ pages: any[], priceIds: Set<string> | null }> }} o.source
  * @param {{ request: (method: string, route: string, body?: object) => Promise<any> } | null} o.github
  * @param {(s: string) => { data: object }} o.parse
@@ -138,10 +140,18 @@ export async function proposeEdit({ input, source, github, parse, table, parseMd
   const meta = [...scanText(title, { table }), ...scanText(body, { table })];
   if (meta.length) throw new ProposalError('the pull request title or summary would publish something private', meta.map((h) => `${h.rule}: ${h.shown}`));
 
+  // An excerpt whose block this change edits by hand stops matching its hash: it is held from then on, and the
+  // caller should know that before the change lands, not after.
+  const heldIn = (text) => new Set(findExcerpts(bodyOf(text ?? '').body).filter((e) => !e.problem && digest(e.text) !== e.attrs.hash).map((e) => `${e.attrs.repo} ${e.attrs.path} ${e.attrs.from ?? ''}`));
+  const notes = files.flatMap((f) => {
+    const before = heldIn(current.get(f.slug).text);
+    return [...heldIn(f.content)].filter((k) => !before.has(k)).map((k) => `${f.path}: the excerpt of ${k.split(' ')[1]} is edited by hand in this change, so it will be held: it is not rewritten from its source again until that is settled (resolve_source)`);
+  });
+
   const stamp = now().toISOString().replace(/[-:]/g, '').replace(/\..*$/, '').replace('T', '-');
   const branch = `agent-edit/${changes.map((c) => c.slug).join('+').slice(0, 48)}-${stamp}`;
   if (input.dry_run || !github) {
-    return { dry_run: true, title, body, branch, files: files.map(({ path, created }) => ({ path, created })) };
+    return { dry_run: true, title, body, branch, files: files.map(({ path, created }) => ({ path, created })), ...(input.review ? { review: true } : {}), ...(notes.length ? { notes } : {}) };
   }
 
   const me = await github.request('GET', '/user');
@@ -163,7 +173,7 @@ export async function proposeEdit({ input, source, github, parse, table, parseMd
   });
   await github.request('POST', `/repos/${repo.owner}/${repo.name}/git/refs`, { ref: `refs/heads/${branch}`, sha: commit.sha });
   const pr = await github.request('POST', `/repos/${repo.owner}/${repo.name}/pulls`, { title, head: branch, base: repo.branch, body, maintainer_can_modify: true });
-  await github.request('POST', `/repos/${repo.owner}/${repo.name}/issues/${pr.number}/labels`, { labels: [LABEL] });
+  if (!input.review) await github.request('POST', `/repos/${repo.owner}/${repo.name}/issues/${pr.number}/labels`, { labels: [LABEL] });
   return {
     pull_request: pr.html_url,
     number: pr.number,
@@ -171,6 +181,9 @@ export async function proposeEdit({ input, source, github, parse, table, parseMd
     commit: commit.sha,
     author: identity.name,
     files: files.map(({ path, created }) => ({ path, created })),
-    next: `Checks run now (build, links, gitleaks, public-safety). An ${LABEL} pull request opened by the repository owner from a branch of the repository is squash-merged automatically when they pass, and the site redeploys; any other waits for review.`,
+    ...(notes.length ? { notes } : {}),
+    next: input.review
+      ? 'Checks run now (build, links, gitleaks, public-safety). This pull request was opened without the agent-edit label, so it waits for a person to read and merge it.'
+      : `Checks run now (build, links, gitleaks, public-safety). An ${LABEL} pull request opened by the repository owner from a branch of the repository is squash-merged automatically when they pass, and the site redeploys; any other waits for review.`,
   };
 }

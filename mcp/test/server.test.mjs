@@ -43,7 +43,12 @@ async function sample(c) {
 test('lists the tools with the right hints', TIMEOUT, async (t) => {
   const c = await connect(t);
   const { tools } = await c.listTools();
-  assert.deepEqual(tools.map((x) => x.name).sort(), ['backlinks', 'editing_guide', 'list_pages', 'propose_edit', 'read_page', 'search']);
+  assert.deepEqual(tools.map((x) => x.name).sort(), [
+    'adaptation_brief', 'backlinks', 'editing_guide', 'link_source', 'list_pages', 'propose_adaptation', 'propose_edit', 'read_page', 'read_source',
+    'resolve_source', 'search', 'source_status', 'sync_sources',
+  ]);
+  for (const name of ['source_status', 'read_source', 'adaptation_brief']) assert.equal(tools.find((x) => x.name === name).annotations.readOnlyHint, true, name);
+  for (const name of ['link_source', 'sync_sources', 'propose_adaptation', 'resolve_source']) assert.equal(tools.find((x) => x.name === name).annotations.readOnlyHint, false, name);
   assert.equal(tools.find((x) => x.name === 'read_page').annotations.readOnlyHint, true);
   assert.equal(tools.find((x) => x.name === 'propose_edit').annotations.readOnlyHint, false);
 });
@@ -116,4 +121,30 @@ test('propose_edit accepts a clean edit in a dry run', TIMEOUT, async (t) => {
   assert.equal(out.dry_run, true);
   assert.match(out.title, new RegExp(`^docs\\(${page.slug}\\): `));
   assert.match(out.branch, new RegExp(`^agent-edit/${page.slug}-\\d{8}-\\d{6}$`));
+});
+
+test('the follow tools refuse what they may not read or write before asking GitHub anything', TIMEOUT, async (t) => {
+  const c = await connect(t);
+  const { pages } = json(await call(c, 'list_pages'));
+  const slug = pages[0].slug;
+
+  // A repository that is not on the list is not a valid argument at all.
+  const unlisted = await call(c, 'read_source', { repo: 'coletebou/dotfiles', path: 'zshrc' });
+  assert.equal(unlisted.isError, true);
+
+  const climbing = await call(c, 'read_source', { repo: 'coletebou/dx', path: '../outside' });
+  assert.equal(climbing.isError, true);
+  assert.match(climbing.content[0].text, /may not climb out/);
+
+  const pattern = await call(c, 'read_source', { repo: 'coletebou/dx', path: 'base/*.sh' });
+  assert.equal(pattern.isError, true);
+  assert.match(pattern.content[0].text, /a single file is needed/);
+
+  const both = await call(c, 'propose_adaptation', { page: slug, body: 'x', unchanged: true, summary: 'Both a body and unchanged.', dry_run: true });
+  assert.equal(both.isError, true);
+  assert.match(both.content[0].text, /not both or neither/);
+
+  const nowhere = await call(c, 'source_status', { pages: ['no-such-page-anywhere'] });
+  assert.equal(nowhere.isError, true);
+  assert.match(nowhere.content[0].text, /no page named/);
 });
