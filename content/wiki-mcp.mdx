@@ -12,6 +12,10 @@ sources:
     url: https://code.claude.com/docs/en/mcp
   - title: GitHub auto-merge for pull requests
     url: https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/automatically-merging-a-pull-request
+follows:
+  - repo: coletebou/wiki
+    paths: [mcp/server.mjs, mcp/propose.mjs, mcp/follow-ops.mjs, lib/follow.mjs, .github/workflows/agent-automerge.yml, docs/EDITING.md]
+    at: c381d81aac80acf5ce1867827ef2512888d45458
 ---
 
 This wiki is kept by agents as much as by people. A small [[mcp|MCP]] server in the repository gives any agent, [[claude-code|Claude Code]], [[codex|Codex]] or anything else that speaks MCP, the same library you are reading: search, every page's full source, its links and backlinks. And it lets the agent propose an edit, which becomes a pull request that checks itself and, when it passes, merges itself.
