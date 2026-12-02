@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 32
 aliases: [record ids, turn ids]
-updated: 2026-10-28
+updated: 2026-12-02
 sources:
   - title: Claude Code sessions (where transcripts are stored)
     url: https://code.claude.com/docs/en/sessions
@@ -22,20 +22,20 @@ follows:
     at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
   - repo: coletebou/drover
     paths: [web/README.md]
-    at: bae29e01b6f30600caadca75919814f8a6be9920
+    at: aa7cc82e720736860fe3c511331cbd2f2be2e79c
 ---
 
 Every prompt Cole types into an agent gets an exact, permanent id: the record id of that turn in the session's
-transcript. Cole's tooling keeps the id attached to the words wherever they travel, into briefs, handoffs, filed
-issues and [[drover|Drover]]'s truth file. That is what lets an agent quote Cole word for word instead of
-paraphrasing, prove that a person (not another agent) said something, and jump back to the original message to read
-what came before it.
+transcript. Cole's tooling keeps the id attached to the words in briefs, handoffs and filed issues.
+[[drover|Drover]]'s truth file gives relayed messages event ids of their own. That is what lets an agent quote Cole
+word for word instead of paraphrasing, prove that a person (not another agent) said something, and jump back to the
+original message to read what came before it.
 
 ## Where the id comes from
 
 A [[claude-code|Claude Code]] transcript is a JSON Lines file under `~/.claude/projects/<project>/`, one record per
-message, tool call or event. Each record carries a `uuid` (its id), the `parentUuid` it follows, the `sessionId` and a
-`timestamp`. A turn a person typed also says so:
+message, tool call or event. A user message record carries a `uuid` (its id), the `parentUuid` it follows, the
+`sessionId` and a `timestamp`. A turn a person typed also says so:
 
 ```json
 {
@@ -56,13 +56,16 @@ with an origin of `peer`, task notifications and scheduled wakeups have origins 
 injects is marked `isMeta`. The origin fields are what tell a person's words apart from everything else. ([[Codex]]
 rollout files have their own turn records, and its subagent threads are marked as such.)
 
-You can list your own typed prompts, with their ids, from any transcript:
+You can list your own typed prompts that were stored as ordinary user records:
 
 ```sh
 jq -c 'select(.type == "user" and .origin.kind == "human")
        | {ts: .timestamp, id: .uuid, text: (.message.content | if type == "string" then .[0:60] else "[blocks]" end)}' \
   ~/.claude/projects/<project>/<session>.jsonl
 ```
+
+A prompt typed while a Claude Code turn is running is stored as a `queued_command` attachment when the model sees
+it. Drover shows it as a user turn marked `queued: true` and leaves out Claude Code's own task notifications.
 
 ## Capturing every prompt
 
@@ -82,6 +85,10 @@ by joining each spooled prompt with its record in the transcript on the machine 
 - Prompts that another tool wrote are filtered out by the marks those tools leave: handoff prompts start with
   `[cc-handoff]` and say they were written by the handoff tool, launch prompts that hand a session its brief have a
   fixed shape, and relays carry the sender's tag.
+
+Drover has its own prompt spool, collected from Claude Code and Codex transcripts. Its `p_` ids are derived from
+the machine, engine, session, the transcript line's UUID or time, and the prompt text. Reading the same transcript
+record twice gives the same spool id.
 
 ## What the ids are used for
 
@@ -120,10 +127,15 @@ the summary for Cole's instructions.
 
 ### The truth file
 
-Drover records every message it delivers as a `message` event with its own time-ordered id, the sender (`actor`),
-the target and how it was delivered. In the receiving Claude session the message arrives as a peer turn from
-`drover (<actor>)`, so the transcript says who relayed it. When a message reaches a handoff successor instead of the
-session it named, the event records that too. See [[agent-messaging]].
+Drover records sends as `message` events with their own time-ordered ids, the sender (`actor`), the target and the
+delivery result. If the connection fails and Drover queues the message in its mailbox, the event records
+`delivery.queued: true` and `delivery.via: "mailbox"`. A message delivered through Claude's inbox arrives as a peer
+turn from `drover (<actor>)`, so the transcript says who relayed it. A delegate's reply to a question stop is typed
+into the session's pane. When a message reaches a handoff successor instead of the session it named, the event
+records that too. See [[agent-messaging]].
+
+When `claude/drover-events/` exists, new events go into a file for the event's UTC day. Reads include the daily
+files and the read-only `claude/drover-events.jsonl` base, with duplicates folded by event id.
 
 ### This wiki
 
