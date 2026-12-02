@@ -6,7 +6,7 @@ summary: >-
 table: works
 folio: 59
 aliases: [CI, CI/CD, GitHub CI, workflows, self-hosted runners]
-updated: 2026-10-28
+updated: 2026-12-02
 sources:
   - title: GitHub Actions billing (GitHub docs)
     url: https://docs.github.com/en/billing/concepts/product-billing/github-actions
@@ -27,7 +27,7 @@ sources:
 follows:
   - repo: coletebou/dx
     paths: [.github/workflows/ci.yml]
-    at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
+    at: f8b3aa77d72ead83b981f71f1bb590bc06c2b9dc
 ---
 
 GitHub Actions runs the checks on every pull request in Cole's repositories, and for the infrastructure it runs the
@@ -52,7 +52,7 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same pull request cancels the older run; pushes to master always finish.
+# A newer push to the same pull request cancels the older run. Each push to master gets its own run.
 concurrency:
   group: ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -97,6 +97,9 @@ The CD half depends on what ships:
 - **Lint the workflows themselves** with actionlint, pinned by image digest.
 - **Test on both platforms when it matters.** Cole's public dotfiles, [dx](https://github.com/coletebou/dx), run every
   test suite on Ubuntu and macOS, since the same shell scripts run on both kinds of machine (see [[posix]]).
+  Each suite job has a 45-minute timeout so a hung test cannot tie up a runner for hours. The test step sets
+  `AUTOREVIEW_TEST_TMPDIR` to the runner's temporary directory so autoreview can create its test home directories
+  under a private parent.
 - **Skip runs that cannot matter.** Path filters keep a docs-only or sync-only push from starting a full test run.
 - **Two lanes for agents.** In repositories built from Cole's
   [GitHub repo kit](https://github.com/coletebou/dx/tree/master/github-kit), a draft pull request runs a fast lane,
