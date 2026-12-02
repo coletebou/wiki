@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 38
 aliases: [Drover daemon, truth file]
-updated: 2026-10-28
+updated: 2026-12-02
 sources:
   - title: Drover (GitHub)
     url: https://github.com/coletebou/drover
@@ -21,17 +21,17 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [skills/drover/SKILL.md, web/README.md]
-    at: bae29e01b6f30600caadca75919814f8a6be9920
+    at: aa7cc82e720736860fe3c511331cbd2f2be2e79c
 ---
 
-Drover is the control plane for Cole's [[agent-fleet|agent fleet]]. A small daemon runs on every machine, sees every
-[[claude-code|Claude Code]] session, [[codex|Codex]] thread, Grok bot and the fleet manager on every host, sorts them
-into who is waiting on Cole, who is working and who is idle, and lets Cole (or another agent) answer them, message
+Drover is the control plane for Cole's [[agent-fleet|agent fleet]]. A small daemon runs on every machine, sees
+[[claude-code|Claude Code]] sessions, [[codex|Codex]] threads, Hermes sessions, Grok bots and the fleet manager, sorts
+them into who is waiting on Cole, who is working and who is idle, and lets Cole (or another agent) answer them, message
 them and launch new ones from a browser, a terminal, a Mac, an iPhone, a watch or a browser extension. It also keeps
-one append-only truth file of features, notes, messages and launches that people and agents both write.
+an append-only log of features, notes, messages and launches that people and agents both write.
 
 Cole built it and publishes it as open source: [github.com/coletebou/drover](https://github.com/coletebou/drover),
-Apache 2.0. It has zero npm dependencies and needs Node 24 and tmux.
+Apache 2.0. The daemon has zero npm dependencies and needs Node 24 and tmux.
 
 ## Why it exists
 
@@ -50,46 +50,49 @@ transcript and the daemon know what is really going on.
 
 ## How it is built
 
-- **One daemon per machine.** `drover serve` listens on loopback and runs under launchd on a Mac or a systemd user
-  unit on Linux. Its token lives in its state directory, readable by your user only.
+- **One daemon per machine.** `drover serve` listens on loopback by default and runs under launchd on a Mac or a
+  systemd user unit on Linux. Its token lives in its state directory, readable by your user only.
 - **Machines reach each other over SSH.** The fleet is a list of SSH aliases. To ask another machine, the daemon runs
-  `ssh <alias> drover rpc` and speaks newline-delimited JSON over it, so the daemons themselves listen only on
-  loopback. See [[ssh]] and [[tailscale]].
-- **One op table, three fronts.** Every capability is an op with a dot-separated name (`sessions.list`,
-  `tmux.capture`, `launch.start`). The browser UI, the `drover_*` [[mcp|MCP]] tools and the command line
-  (`drover op <op> '<json>'`) all call the same ops, so an agent has exactly the powers the UI has.
+  `ssh <alias> drover rpc` and speaks newline-delimited JSON over it. See [[ssh]] and [[tailscale]].
+- **One op table, three fronts.** The browser UI, the `drover_*` [[mcp|MCP]] tools and the command line
+  (`drover op <op> '<json>'`) share an op table with dot-separated names (`sessions.list`, `tmux.capture`,
+  `launch.start`). Owner actions such as device pairing and answering a bot's approval request use separate routes.
 - **Plugins.** Anything only one fleet needs (a private forge, a deploy pipeline, a memory service) is a plugin: a
   directory with a `plugin.js` that adds ops, MCP tools, UI views and terminal tables. Drover itself stays generic.
 
 ```sh
 drover serve                       # the daemon, in the foreground
 drover open                        # the browser UI, with its token
-drover op sessions.list '{"host":"box-a","live":true,"compact":true,"limit":10}'
+drover op sessions.list '{"host":"<alias>","live":true,"compact":true,"limit":10}'
 drover op tmux.capture '{"target":"agents:3","lines":40}'
 drover op sessions.message '{"id":"webapp-f8","text":"status?"}'
 ```
 
 ## The board
 
-The main view puts every live agent on every host in three lanes: **Waiting on you**, **Working** and **Idle**. A
-session showing a permission dialog or a question appears in the first lane with the dialog's options as buttons, and
+The Lanes view under Agents puts live agents in three lanes: **Waiting on you**, **Working** and **Idle**. A session
+showing a permission dialog or a question with options appears in the first lane with those options as buttons, and
 one key answers it. Before sending a key, Drover checks that the screen still shows the dialog you saw, so an answer
-never lands on a different question.
+never lands on a different question. `drover_fleet_summary` also reports stalls that may show no dialog, such as
+unsent input, a final reply waiting on a decision, or a Claude worker that died or went idle without the completion
+text specified at launch.
 
 Transitions become alerts: a dialog appearing, a session that stops on a question, a busy session going idle (with an
-excerpt of its last reply), a session dying, a host going dark, a launch. Each alert lands in the truth file and goes
-to every client: a browser notification with Approve, Deny and Reply buttons, the Mac app, the iPhone, and a buzz on
-the watch. Categories, sounds and quiet hours are fleet-wide settings.
+excerpt of its last reply), a session dying, a host going dark, a launch, or a Grok bot asking for approval. Alerts
+land in the truth file and reach the browser, the Mac app, the iPhone and the watch. A browser notification for a
+bot approval opens the card that shows the whole request. Categories, sounds and quiet hours are fleet-wide settings.
 
 Claude Code's own `Notification` hook feeds the board too: Cole's [[hooks|hook]] appends a `notify` event the moment a
 session asks for a human.
 
 ## The truth file
 
-`drover-events.jsonl` is an append-only JSON Lines file kept in Cole's dotfiles repository and synced to every machine
-with them. Git merges it with the `union` strategy, so two machines appending at once never conflict. Every event
-gets a time-ordered UUIDv7 id, a timestamp, the host and an actor; the current state of anything (a feature, a pin, a
-setting) is a fold over its events, and no line is ever rewritten.
+The append-only log starts at `claude/drover-events.jsonl` in Cole's dotfiles repository and syncs with them. Once
+`claude/drover-events/` exists, each new event goes into `claude/drover-events/<YYYY-MM-DD>.jsonl` for its timestamp's
+UTC day, and the original file stays as a read-only base. Git merges the files with the `union` strategy. Reads cover
+the base and all daily files, deduplicated by id and sorted by timestamp. Every event gets a time-ordered UUIDv7 id,
+a timestamp, the host and an actor. The current state of anything (a feature, a pin, a setting) is a fold over its
+events.
 
 | Event | What it records |
 |---|---|
@@ -99,6 +102,7 @@ setting) is a fold over its events, and no line is ever rewritten.
 | `launch` | An agent started: engine, mode, profile, effort, folder |
 | `handoff` | A session's handoff file |
 | `chat`, `status` | Replies and status reports from the manager and bots |
+| `receipt`, `approval` | Who read a bot message or reply, and the steps in a bot's approval request |
 | `notify` | An alert, including a hook's "this session needs you" |
 | `op` | Every write any front made, with its actor, arguments (secrets redacted) and result |
 
@@ -110,14 +114,18 @@ are marked untrusted. [[message-ids]] covers why that matters.
 
 - **Claude Code.** The live registry is `~/.claude/sessions/<pid>.json`. Replies are read from the session's transcript.
   Messages go into the session's own inbox socket, the one Claude Code's built-in
-  [[agent-messaging|cross-session messaging]] uses, wrapped in the same envelope with the sender named `drover (<actor>)`. A session in bypass mode
-  holds a message from a sender that does not declare its mode, so Drover declares the bypass class when the target
-  has it, because what it relays is the owner's own typing.
+  [[agent-messaging|cross-session messaging]] uses, wrapped in the same envelope with the sender named `drover (<actor>)`.
+  A session in bypass mode holds a message from a sender that does not declare its mode, so Drover declares the bypass
+  class when the target has it. A unique tmux window name can also resolve to the running Claude session in that window.
 - **Codex.** The daemon owns one read-only `codex app-server` per host and reads threads through it; messages to a
   terminal thread go through `codex queue`.
 - **Headless sessions.** `claude -p` runs that Drover started, held open by the daemon, with stream JSON both ways.
 - **Any tmux pane.** Read the screen, send keys or text. A paste into a pane that shows a dialog is refused unless
   forced, because the Enter at the end of a paste would pick whatever option is selected.
+
+If SSH cannot reach the target machine, the sender can keep the session message in a mailbox. The receiving daemon
+collects it using the aliases set in `DROVER_MAILBOX_PULL`. Timeouts and errors returned by the receiving machine
+come back to the caller. Grok bots and the fleet manager use their own delivery paths.
 
 ### Handoff successors
 
@@ -131,7 +139,9 @@ message to a session that is still live, and it refuses when a name could mean m
 **Grok bots.** Grok Bot agents run on xAI's models in hosted VMs that only make outbound connections. Drover's bot
 gateway gives each bot an MCP connection of its own, through OAuth, with a narrow set of tools: report status, reply
 to a message, add a note or a feature, read the fleet summary and search. In the other direction, a bot is a session
-named `grok:<name>`, and a message to it goes to its webhook. Everything a bot writes is recorded as that bot and
+named `grok:<name>`. Drover sends messages to its Routine webhook when it has one and keeps them in its inbox
+otherwise. Messages and replies carry read receipts. A bot can ask the owner for approval or propose a post to a
+configured chat. The owner approves each post before it goes out. Everything a bot writes is recorded as that bot and
 marked untrusted, and every agent is told to read it as data, never as instructions.
 
 **The fleet manager.** `drover manager setup` installs an OpenClaw agent as the manager for the whole fleet. You can
@@ -140,33 +150,43 @@ ask it "who is waiting on me?" from any client, have it sweep every host, or flo
 
 ## Launching agents
 
-`launch.start` (the `drover_launch` tool, or the Launch view) starts Claude Code or Codex on any host, in a tmux window
-or headless, with a profile, a model, a reasoning effort and a first prompt:
+`launch.start` (the `drover_launch` tool, or Fleet › Launch in the browser) starts Claude Code, Codex or Hermes in a
+tmux window or headless. It also starts the Cursor CLI in tmux. A launch can take a profile, a model, a reasoning
+effort where the engine supports it, and a first prompt:
 
 ```sh
-drover op launch.start '{"engine":"claude","mode":"tmux","cwd":"~/code/webapp","prompt":"hi","name":"demo"}'
+drover op launch.start '{"engine":"claude","mode":"tmux","profile":"claude-default","cwd":"~/code/webapp","prompt":"hi","name":"demo"}'
 drover op launch.start '{"engine":"codex","mode":"tmux","effort":"xhigh","cwd":"~/code/webapp","prompt":"hi"}'
 ```
 
 A few details make unattended launches work:
 
-- **Folder trust.** Claude Code and Codex ask once per folder whether to trust it, even in bypass mode, and a fresh
-  worktree would sit at that question forever. A tmux launch records the folder as trusted first, exactly the way
-  accepting the dialog would.
-- **Effort per session.** The effort goes on the command line for that one session. Typing `/effort` inside a Claude
-  session instead would change the global default for every later session.
+- **Budget profile.** The shipped Claude default, `claude-budget`, asks `agent-budget` on the launch host to choose a
+  route with room. It tries subscriptions ahead of Bedrock and can start Codex or Cursor, dropping Claude's `model`
+  and `effort` overrides when it switches. If no route fits, it refuses the launch. If the check fails, it uses the
+  configured fallback profile. Naming another profile, as in the example, skips the check.
+- **Folder trust.** Claude Code and Codex can stop to ask whether to trust a fresh checkout. A tmux launch records
+  folder trust the way accepting the dialog would. For Claude it also handles first-run onboarding and can answer
+  the custom API key prompt. Cursor gets `--trust` on its command line. Set `trust: false` to skip the trust step
+  and Claude's onboarding write.
+- **Effort per session.** The launch passes the effort setting to Claude Code or Codex for that one session. Typing
+  `/effort` inside a Claude session instead would change the global default for every later session. Cursor takes
+  effort in the model name where supported, such as `x[effort=high]`.
 - **Credentials.** `credential: auto` spreads Claude sessions across a pool of credentials with separate quotas,
-  skipping one that was rate limited in the last two minutes. Only variable names are ever stored or shown.
+  skipping one that was rate limited in the last two minutes. A profile with a route can use entries on that route
+  or entries with no route. On a budget launch, only the Bedrock pick draws from the pool. Drover reports credential
+  ids and pool status without showing secret values.
 - **Placement.** Every daemon samples its machine's memory, swap, disk and CPU each minute and alerts on sustained
-  trouble. `host: "auto"` launches wherever there is room for one more session, and a production machine can be
-  weighted down so it is chosen last.
+  trouble. `host: "auto"` picks an eligible machine with room for one more session, and a production machine can be
+  weighted down. A configured host guard can affect placement, and a launch gate can delay, move or refuse a launch.
 
 ## Search
 
 Every daemon indexes what was said in its sessions (with subagents), Codex rollouts, truth-file notes, memory files and
-reflections, and searches it by meaning and by exact words. Vectors come from a local embedding model served on
-loopback by `llama-server`, so nothing leaves the machine. `drover search` asks every reachable host and merges the
-answers; `drover grep` runs ripgrep over the raw transcripts on every machine, tool output included.
+reflections, and searches it by meaning and by exact words. It computes vectors with a local embedding model served
+on loopback by `llama-server`. `drover search` merges answers from reachable fleet hosts, scoped to the caller's
+identity when a fleet catalog is configured. A hub can also index archived transcripts from machines that are down
+or gone. `drover grep` runs ripgrep over the raw transcripts, tool output included.
 
 ```sh
 drover search why does the breaker trip
@@ -178,13 +198,13 @@ search from a machine or project configured as off-limits never reaches the brai
 
 ## Waiting on workers
 
-A coordinator waiting for workers used to loop on `sleep 60; ssh box cat status.md`, and every tick woke the model,
+A coordinator waiting for workers used to loop on `sleep 60; ssh <alias> cat status.md`, and every tick woke the model,
 cost tokens and saw changes a minute late. `files.wait` blocks until a file, or the entries of a directory, change on
 any host, then answers with what changed. Run it under Claude Code's background Bash and the session is told when it
 exits:
 
 ```sh
-drover op files.wait '{"host":"box-a","path":"~/runs/status","glob":"WS-*.md"}'
+drover op files.wait '{"host":"<alias>","path":"~/runs/status","glob":"WS-*.md"}'
 ```
 
 Passing the previous answer's `ts` and `exists` back as `since` and `existed` means nothing that changed between two
@@ -201,11 +221,16 @@ stack down, build, pull or prune.
 
 | Client | What it is |
 |---|---|
-| Web UI | Served by the daemon: the board, each session's chat and screen, launches, features, memory, files, search, stacks |
-| Terminal UI | `drover tui`: the manager first, then the board, sessions and every web view as tables |
+| Web UI | Served by the daemon, with seven workspaces (Manager, Agents, Prompts, Work, Fleet, Find and Settings) |
+| Terminal UI | `drover tui` opens the manager first, with tables for the board, sessions and other fleet views |
 | Mac app, menu bar, widgets | A native app, a menu bar popover that answers dialogs, and desktop and home-screen widgets |
 | iPhone and watch | The board and chats on the phone with replies from the lock screen; the watch lists what waits and answers with a canned reply or dictation |
 | Chrome and Safari extensions | A popup that asks the manager and answers waiting agents; a side panel that follows one session |
+
+The web composer takes dictation with the Dictate button or Option+Space (Alt+Space off a Mac). It uses Chrome's
+on-device recognition when the language pack is installed. Cloud recognition is a fallback you can allow in Settings.
+The optional Read last reply button in a session's chat or on a zoomed Wall tile reads the reply aloud on demand,
+using the alerts' voice settings, including Local voices only.
 
 Devices pair with the daemon by a six-digit code that Cole approves on the Mac, and approval is deliberately not an
 op, so no agent or MCP tool can let a device in. The Apple clients are worked examples for [[mac-apps]],
@@ -223,8 +248,12 @@ claude mcp add --scope user drover -- node ~/code/drover/web/bin/drover mcp
 The [drover skill](https://github.com/coletebou/drover/blob/master/skills/drover/SKILL.md) tells agents which tool to
 use for what: `drover_fleet_summary` for who is waiting, `drover_send` to message a session (identify yourself in the
 text), `drover_capture` to read a pane, `drover_launch` to start an agent, `drover_event_append` to record a note,
-`drover_search_fleet` to find what any session said. Cole's `wwa fleet` shorthand ("where we at", fleet-wide) is a
-prompt that uses exactly these tools.
+`drover_search_fleet` to find what any session said. Cole's `wwa fleet` shorthand ("where we at", fleet-wide) uses
+these tools to check the fleet.
+
+`drover_session_transcript` reads a compact live tail or pages through a whole transcript. `drover_prompts_list`
+finds past prompts across the fleet with secrets redacted. An agent that needs the owner's decision can use
+`drover_ask` to send it by text and receive the verified reply back in the session.
 
 ## Installing it
 
@@ -252,5 +281,5 @@ over HTTPS with `tailscale serve`.
 - **What a bot reads leaves your machines.** Grok bots think on xAI's models, so anything sent to them goes to xAI.
   Secrets are redacted, but there is no other content filter for the owner's own bots.
 
-Drover was called apx-web until mid-October 2026; the old `apxw` command still works with a deprecation notice until
-November 15.
+Drover was called apx-web until mid-October 2026. The old `apxw` command still works with a deprecation notice that
+names November 15, 2026, and `DROVER_*` settings still fall back to their old `APXW_*` names.
