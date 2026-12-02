@@ -6,7 +6,7 @@ summary: >-
 table: atelier
 folio: 74
 aliases: [menu bar apps, menubar apps, macOS apps, MenuBarExtra, Developer ID, notarization]
-updated: 2026-10-28
+updated: 2026-12-02
 sources:
   - title: Notarizing macOS software before distribution
     url: https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution
@@ -29,7 +29,7 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [native/Apps/MenuBar/README.md, native/Apps/macOS/README.md]
-    at: bae29e01b6f30600caadca75919814f8a6be9920
+    at: aa7cc82e720736860fe3c511331cbd2f2be2e79c
 ---
 
 A Mac app can reach people two ways: through the Mac App Store, or as a download you sign with a Developer ID and
@@ -124,14 +124,19 @@ Drover's menu bar app is the smallest of its Apple clients and the one that is a
 
 ## A full Mac app
 
-Drover for macOS is the full client: SwiftUI on macOS 14, three columns like the web board (sidebar, board, detail),
-a chat view that groups tool calls, a live screen view of a session's terminal, and a floating manager panel that sits
-over every app and Space (<kbd>Shift</kbd>+<kbd>⌘</kbd>+<kbd>M</kbd>).
+Drover for macOS is the full client. It uses SwiftUI on macOS 14 and later, with three columns like the web board.
+The sidebar groups Manager, Agents, Prompts and Fleet. The middle column shows the board or the prompt list, and
+the detail column has a chat view that groups tool calls and a live screen view of a session's terminal. The floating
+manager panel sits over every app and Space (<kbd>Shift</kbd>+<kbd>⌘</kbd>+<kbd>M</kbd>).
 
-One design choice saves a lot of grief: it has exactly one window. SwiftUI can open a fresh window when an app
-receives a URL, so Drover uses a single `Window` scene and handles `drover://` links (from the menu bar app, the
-widgets and the Safari extension) in its own app delegate, which brings the one window forward or reopens it. Closing the window leaves the app running for alerts and the
-manager panel.
+Prompts (<kbd>Control</kbd>+<kbd>⌘</kbd>+<kbd>5</kbd>) shows the history of prompts sent to Claude Code and Codex
+across the fleet, newest first. You can search the text, filter by who sent a prompt or by machine, and select a
+prompt to read or copy it in full. Open session takes you back to that session when it is on the board.
+
+One design choice saves a lot of grief: it has exactly one main window. Settings has its own window. SwiftUI can open
+a fresh window when an app receives a URL, so Drover uses a single `Window` scene for the main window and handles
+`drover://` links (from the menu bar app, the widgets and the Safari extension) in its own app delegate, which brings
+the main window forward or reopens it. Closing the main window leaves the app running for alerts and the manager panel.
 
 For agents, the app has a separate development build made with `swiftc` instead of Xcode: a different bundle ID,
 its own `droverdev://` URL scheme, ad hoc signing, and no writes to the live daemon unless explicitly allowed. An
