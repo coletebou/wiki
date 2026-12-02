@@ -6,7 +6,7 @@ summary: >-
 table: shell
 folio: 11
 aliases: [terminal multiplexer]
-updated: 2026-10-28
+updated: 2026-12-02
 sources:
   - title: tmux(1) manual
     url: https://man.openbsd.org/tmux.1
@@ -23,7 +23,7 @@ sources:
 follows:
   - repo: coletebou/dx
     paths: [base/tmux.conf]
-    at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
+    at: f8b3aa77d72ead83b981f71f1bb590bc06c2b9dc
 ---
 
 tmux is a terminal multiplexer: one program that holds many shells at once, keeps them running when you disconnect, and
@@ -98,10 +98,12 @@ entry for Ghostty. Three more settings matter more than they look:
   was a plain SSH session rather than Ghostty, every later window inherited the wrong terminal type and rendered badly.
   A `client-attached` hook now copies the attaching client's `TERM` into the server's global environment, so the next
   window always gets the right one.
-- **Extended keys and hyperlinks are on.** CSI u key encoding keeps Ghostty's Alt and Ctrl combinations from leaking
-  into panes as escape characters, and the `hyperlinks` terminal feature passes OSC 8 links through, so the issue link
-  in the [[claude-code-status-line|Claude Code status line]] stays clickable inside tmux. Styled underlines are spliced
-  in too, so editor diagnostics show as curly red underlines.
+- **Extended keys and hyperlinks are on.** Extended keys keep Ghostty's Alt and Ctrl combinations from leaking into
+  panes as escape characters. The config sets `extended-keys-format` to `csi-u` on tmux 3.5 and newer. On 3.4, `-q`
+  suppresses the unknown-option error, and tmux still passes extended keys through using xterm's `modifyOtherKeys`
+  encoding. The `hyperlinks` terminal feature passes OSC 8 links through, so the issue link in the
+  [[claude-code-status-line|Claude Code status line]] stays clickable inside tmux. Styled underlines are spliced in
+  too, so editor diagnostics show as curly red underlines.
 
 ### Window names and numbers
 
