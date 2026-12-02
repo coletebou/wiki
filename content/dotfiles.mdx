@@ -6,7 +6,7 @@ summary: >-
 table: shell
 folio: 18
 aliases: [dx, dotsync]
-updated: 2026-10-28
+updated: 2026-12-02
 sources:
   - title: coletebou/dx (the public dotfiles)
     url: https://github.com/coletebou/dx
@@ -21,7 +21,7 @@ sources:
 follows:
   - repo: coletebou/dx
     paths: [README.md, docs/workflow/publication.md]
-    at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
+    at: f8b3aa77d72ead83b981f71f1bb590bc06c2b9dc
 ---
 
 Dotfiles are the configuration files that make a machine yours: the shell, git, tmux, the prompt, and now the rules,
@@ -177,7 +177,7 @@ dx is also a [[skills-and-plugins|Claude Code plugin marketplace]], so you can t
 | `tmux` | `tmux-archive` and `tmux-organize`, to snapshot every pane and to rename and regroup windows by what is in them |
 | `memory` | End-of-session reflections, a nightly memory consolidation, and a scan of transcripts for unfinished work ([[reflection-store]]) |
 | `codex` | Codex subagents driven through tmux, and reading what a Codex agent really did from its transcript |
-| `review` | Adversarial review, a canary test proving an MCP server cannot leak its secrets, and a second-opinion advisor |
+| `review` | Adversarial review, a canary test proving an MCP server cannot leak its secrets, and `fable-second-opinion`. The advisor opens a fresh Claude Code session in its own tmux window to review the first session's work independently. It takes its name from Anthropic's [Claude Fable](https://www.anthropic.com/claude/fable) and can run on Fable or another model you choose. |
 
 To take only the skills, in Claude Code:
 
@@ -204,7 +204,10 @@ counts from one, a status bar that blanked out on a 75-window session.
 A few portability rules run through all of it, and they are worth adopting:
 
 - **Assume macOS's bash 3.2.** It is still `/bin/bash` on a Mac, so scripts avoid newer bash features or say they need
-  them. See [[posix]] for the wider picture.
+  them. `session-analyzer` needs bash 4.4 or newer, and `tmux-apply-plan` needs bash 4 or newer. See [[posix]] for the
+  wider picture.
+- **Support tmux 3.4 and newer.** `tmux.conf` loads cleanly on 3.4, enables CSI u key encoding on 3.5 and newer,
+  and adds a second status row for recent sessions and a preview line in the window chooser on 3.7 and newer.
 - **Probe, don't guess, GNU versus BSD.** `date`, `stat`, `sed -i` and `md5sum` all differ between Linux and macOS.
 - **Define functions after unaliasing.** zsh expands aliases while it parses, so re-sourcing a file that turns an old
   alias into a function fails with a parse error unless the alias is removed first.
