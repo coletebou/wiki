@@ -6,7 +6,7 @@ summary: >-
 table: workshop
 folio: 48
 aliases: [tests, test suites]
-updated: 2026-10-28
+updated: 2026-12-02
 sources:
   - title: Review before ship, verification before done (dx docs)
     url: https://github.com/coletebou/dx/blob/master/docs/workflow/review.md
@@ -21,7 +21,7 @@ sources:
 follows:
   - repo: coletebou/dx
     paths: [.github/workflows/ci.yml, docs/workflow/review.md]
-    at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
+    at: f8b3aa77d72ead83b981f71f1bb590bc06c2b9dc
 ---
 
 Tests are how Cole's agents prove their work instead of claiming it. An agent that says "done" has to say what it ran,
@@ -103,7 +103,9 @@ so it gets tested as seriously as an app:
   expected and actual values, and exits non-zero if any failed.
 - **CI on two operating systems.** The [dx CI](https://github.com/coletebou/dx/blob/master/.github/workflows/ci.yml)
   runs every suite on Ubuntu and macOS, plus a lint job (ShellCheck at a pinned version verified by checksum,
-  `zsh -n`, ruff, jq), actionlint over the workflows, and gitleaks over every commit. See [[github-actions]].
+  `zsh -n`, ruff, jq), actionlint over the workflows, and gitleaks over every commit. Each suite job has a 45-minute
+  timeout and sets `AUTOREVIEW_TEST_TMPDIR` to the runner's private temp directory for autoreview's test homes.
+  See [[github-actions]].
 
 The same standard runs through the other public repositories: [[drover|Drover]] tests with Node's built-in runner
 (`node --test`, zero dependencies) and includes a world of pretend sessions for trying clients safely; the
