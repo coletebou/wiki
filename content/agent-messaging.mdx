@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 33
 aliases: [cross-session messaging, peer messages]
-updated: 2026-12-03
+updated: 2026-12-04
 sources:
   - title: Message your other Claude Code sessions
     url: https://code.claude.com/docs/en/cross-session-messaging
@@ -19,7 +19,7 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [skills/drover/SKILL.md, web/README.md]
-    at: 26c48ab67660c0e46879f04f3c397a74f78fb049
+    at: e6d821fa3b776c07d269595776d4cb263b81378c
   - repo: coletebou/dx
     paths: [docs/workflow/briefs.md]
     at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
@@ -115,7 +115,7 @@ drover op sessions.message '{"host":"<fleet-alias>","id":"schema-reader","text":
   ([[handoff-chains]]). When the target is gone, Drover reads the handoff chain's own records. It delivers to the
   newest started successor if that session is live on the same machine, and reports the redirect in the result.
   If the successor is on another machine, the error says where to resend. A live target keeps its messages.
-- **A guarded fallback.** For a Cursor window or anything else Drover can reach only through tmux,
+- **A guarded fallback.** For Cursor and Antigravity windows, or anything else Drover can reach only through tmux,
   `drover_tmux_send` pastes into the pane, and refuses when the pane shows a dialog, because the Enter at the end
   of a paste would answer it.
 
