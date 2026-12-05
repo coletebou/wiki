@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 38
 aliases: [Drover daemon, truth file]
-updated: 2026-12-02
+updated: 2026-12-05
 sources:
   - title: Drover (GitHub)
     url: https://github.com/coletebou/drover
@@ -21,7 +21,7 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [skills/drover/SKILL.md, web/README.md]
-    at: aa7cc82e720736860fe3c511331cbd2f2be2e79c
+    at: e6d821fa3b776c07d269595776d4cb263b81378c
 ---
 
 Drover is the control plane for Cole's [[agent-fleet|agent fleet]]. A small daemon runs on every machine, sees
@@ -138,7 +138,9 @@ message to a session that is still live, and it refuses when a name could mean m
 
 **Grok bots.** Grok Bot agents run on xAI's models in hosted VMs that only make outbound connections. Drover's bot
 gateway gives each bot an MCP connection of its own, through OAuth, with a narrow set of tools: report status, reply
-to a message, add a note or a feature, read the fleet summary and search. In the other direction, a bot is a session
+to a message, add a note or a feature, read the fleet summary and search. `DROVER_BOTS_URL` can list several origins,
+separated by commas or spaces. Each has its own OAuth issuer, and all share the same sign-ins and grants. The first
+origin is used for Routine setup links and ask webhooks. In the other direction, a bot is a session
 named `grok:<name>`. Drover sends messages to its Routine webhook when it has one and keeps them in its inbox
 otherwise. Messages and replies carry read receipts. A bot can ask the owner for approval or propose a post to a
 configured chat. The owner approves each post before it goes out. Everything a bot writes is recorded as that bot and
@@ -151,8 +153,8 @@ ask it "who is waiting on me?" from any client, have it sweep every host, or flo
 ## Launching agents
 
 `launch.start` (the `drover_launch` tool, or Fleet › Launch in the browser) starts Claude Code, Codex or Hermes in a
-tmux window or headless. It also starts the Cursor CLI in tmux. A launch can take a profile, a model, a reasoning
-effort where the engine supports it, and a first prompt:
+tmux window or headless. Cursor and Antigravity (`agy`) launch in tmux only. Antigravity uses the Google login on the
+launch machine. A launch can take a profile, a model, a reasoning effort where the engine supports it, and a first prompt:
 
 ```sh
 drover op launch.start '{"engine":"claude","mode":"tmux","profile":"claude-default","cwd":"~/code/webapp","prompt":"hi","name":"demo"}'
@@ -162,16 +164,16 @@ drover op launch.start '{"engine":"codex","mode":"tmux","effort":"xhigh","cwd":"
 A few details make unattended launches work:
 
 - **Budget profile.** The shipped Claude default, `claude-budget`, asks `agent-budget` on the launch host to choose a
-  route with room. It tries subscriptions ahead of Bedrock and can start Codex or Cursor, dropping Claude's `model`
-  and `effort` overrides when it switches. If no route fits, it refuses the launch. If the check fails, it uses the
+  route with room. It tries subscriptions ahead of Bedrock and can start Codex, Cursor or Antigravity, dropping Claude's
+  `model` and `effort` overrides when it switches. If no route fits, it refuses the launch. If the check fails, it uses the
   configured fallback profile. Naming another profile, as in the example, skips the check.
 - **Folder trust.** Claude Code and Codex can stop to ask whether to trust a fresh checkout. A tmux launch records
   folder trust the way accepting the dialog would. For Claude it also handles first-run onboarding and can answer
-  the custom API key prompt. Cursor gets `--trust` on its command line. Set `trust: false` to skip the trust step
-  and Claude's onboarding write.
-- **Effort per session.** The launch passes the effort setting to Claude Code or Codex for that one session. Typing
-  `/effort` inside a Claude session instead would change the global default for every later session. Cursor takes
-  effort in the model name where supported, such as `x[effort=high]`.
+  the custom API key prompt. Cursor gets `--trust` on its command line. For Antigravity, Drover adds the launch folder
+  to `trustedWorkspaces`. Set `trust: false` to skip the trust step and Claude's onboarding write.
+- **Effort per session.** The launch passes the effort setting to Claude Code, Codex or Antigravity for that one
+  session. Typing `/effort` inside a Claude session instead would change the global default for every later session.
+  Cursor takes effort in the model name where supported, such as `x[effort=high]`.
 - **Credentials.** `credential: auto` spreads Claude sessions across a pool of credentials with separate quotas,
   skipping one that was rate limited in the last two minutes. A profile with a route can use entries on that route
   or entries with no route. On a budget launch, only the Bedrock pick draws from the pool. Drover reports credential
@@ -253,7 +255,9 @@ these tools to check the fleet.
 
 `drover_session_transcript` reads a compact live tail or pages through a whole transcript. `drover_prompts_list`
 finds past prompts across the fleet with secrets redacted. An agent that needs the owner's decision can use
-`drover_ask` to send it by text and receive the verified reply back in the session.
+`drover_ask` to send it by text and receive the verified reply back in the session. On iMessage, an ask with one
+question and options also sends a native poll when the `imsg` bridge can send one. A vote answers the ask, and a text
+reply still works. `DROVER_ASK_IMESSAGE_POLLS=off` keeps iMessage asks text-only.
 
 ## Installing it
 
