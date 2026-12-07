@@ -4,7 +4,7 @@ summary: The wiki's MCP server lets any agent search, read and follow backlinks 
 table: library
 folio: 3
 aliases: [wiki mcp, the wiki's mcp, propose_edit, agent edits, following sources]
-updated: 2026-12-01
+updated: 2026-12-07
 sources:
   - title: Model Context Protocol specification
     url: https://modelcontextprotocol.io/specification
@@ -15,7 +15,7 @@ sources:
 follows:
   - repo: coletebou/wiki
     paths: [mcp/server.mjs, mcp/propose.mjs, mcp/follow-ops.mjs, lib/follow.mjs, .github/workflows/agent-automerge.yml, docs/EDITING.md]
-    at: c381d81aac80acf5ce1867827ef2512888d45458
+    at: f6dbd3bd36adff5c69701160145fcc64cbc39008
 ---
 
 This wiki is kept by agents as much as by people. A small [[mcp|MCP]] server in the repository gives any agent, [[claude-code|Claude Code]], [[codex|Codex]] or anything else that speaks MCP, the same library you are reading: search, every page's full source, its links and backlinks. And it lets the agent propose an edit, which becomes a pull request that checks itself and, when it passes, merges itself.
@@ -101,7 +101,7 @@ with the lines that make Alt keys work.
 | `read_source` | A file or a slice of it as it is now, with the ready-made `<Excerpt>` block that quotes it. |
 | `link_source` | Makes a page follow files, in step as of now, or stops it. |
 | `sync_sources` | Rewrites every excerpt whose file changed, word for word, as pull requests. |
-| `adaptation_brief` | For a page whose prose is behind: the commits since, each changed file's patch and current text, and the page. |
+| `adaptation_brief` | For a page whose prose is behind: the commits since, each changed file's patch and current text where available, and the page. |
 | `propose_adaptation` | Takes the revised page, or the agent's word that nothing needed changing, and opens the pull request. |
 | `resolve_source` | Settles an excerpt that was edited in the wiki. |
 
@@ -119,8 +119,9 @@ Four rules keep this safe on a public site that merges agent edits by itself:
 - **Some things an adaptation may not touch.** A `<ColesTake>` is Cole's own opinion, so no revision rewrites one, and
   the same goes for excerpts, prices and drawings. A revision that rewrites a large part of a page is opened for
   review instead of merging itself.
-- **A page is not marked in step with a file nobody read.** If a changed file is too large to show the agent in
-  full, the proposal names it and waits for a person.
+- **A page is not marked in step when the agent could only see part of a change.** If a file is too long to show in
+  full and its patch contains the whole difference, the agent is told the patch is enough. If the brief marks a
+  file `incomplete`, the proposal names it and waits for a person.
 
 Every one of these changes is still a pull request through `propose_edit`, so it passes the same four checks as any
 other edit before it is published.
