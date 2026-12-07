@@ -58,3 +58,15 @@ test('decode undoes entities, escapes and invisible characters', () => {
   assert.equal(decode('&#72;&#x65;llo \\u0057orld %41 a\u200bb'), 'Hello World A ab');
   assert.equal(decode('a\u200bb', true), 'a b');
 });
+
+test('deny-list cache preserves hits and misses across repeated calls and separate tables', () => {
+  const phrase = j('plu', 'gh ', 'xyzzy');
+  const tableA = new Map([[hashPhrase(phrase, SALT), 'host']]);
+  const tableB = new Map();
+  const sample = `first line\n${phrase} again\n${phrase} third`;
+  const hits1 = scanText(sample, { table: tableA });
+  const hits2 = scanText(sample, { table: tableA });
+  assert.equal(hits1.length, 2);
+  assert.deepEqual(hits2, hits1);
+  assert.deepEqual(scanText(sample, { table: tableB }), []);
+});
