@@ -19,7 +19,7 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [skills/drover/SKILL.md, web/README.md]
-    at: de9ab91c5d9364742cbd13673711b3382be47a65
+    at: adfde16fd8228a87e355c562a3c6ed50594ac45e
   - repo: coletebou/dx
     paths: [docs/workflow/briefs.md]
     at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
@@ -149,6 +149,10 @@ These come from Cole's rules and the Drover skill:
 - **Broadcast carefully.** The same instruction to every agent of a run goes through `pw broadcast`
   ([[parallel-worktrees]]), which skips panes waiting on a human.
 - **Ask the manager.** "Who is waiting on me?" goes to the fleet manager, which reads the whole board.
+  In the manager's composer, `/model` and `/effort` override the settings for the current conversation.
+  `/settings` or `openclaw.settings` shows the defaults and what the next message will use.
+  `openclaw.settings.set` and `openclaw.settings.reset` act on one conversation by default.
+  Only the owner's clients can use `scope: default` to change the manager's saved defaults.
 
 ## Gotchas
 
