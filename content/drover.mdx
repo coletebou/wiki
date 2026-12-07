@@ -21,7 +21,7 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [skills/drover/SKILL.md, web/README.md]
-    at: de9ab91c5d9364742cbd13673711b3382be47a65
+    at: adfde16fd8228a87e355c562a3c6ed50594ac45e
 ---
 
 Drover is the control plane for Cole's [[agent-fleet|agent fleet]]. A small daemon runs on every machine, sees
@@ -167,6 +167,13 @@ marked untrusted, and every agent is told to read it as data, never as instructi
 **The fleet manager.** `drover manager setup` installs an OpenClaw agent as the manager for the whole fleet. You can
 ask it "who is waiting on me?" from any client, have it sweep every host, or float it over any tmux window as a popup
 (`drover manager keys --install` binds the tmux prefix plus <kbd>g</kbd>).
+
+The Manager view has a Model and effort card. In the composer, use `/model`, `/effort` (also `/think` or `/thinking`)
+or `/settings`. `openclaw.settings` shows the defaults, the model and effort the next message in that conversation
+will use, whether an override is active, and which efforts each model allows. `openclaw.settings.set` and
+`openclaw.settings.reset` apply to one conversation by default (`scope: "session"`). With `scope: "default"`, only
+the owner can change or reset the saved defaults, which survive another `drover manager setup`. From the CLI, pass
+`"actor":"owner"` for that scope. Drover checks the model and effort together before writing either.
 
 ## Launching agents
 
