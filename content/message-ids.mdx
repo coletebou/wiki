@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 32
 aliases: [record ids, turn ids]
-updated: 2026-12-02
+updated: 2026-12-07
 sources:
   - title: Claude Code sessions (where transcripts are stored)
     url: https://code.claude.com/docs/en/sessions
@@ -22,7 +22,7 @@ follows:
     at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
   - repo: coletebou/drover
     paths: [web/README.md]
-    at: e6d821fa3b776c07d269595776d4cb263b81378c
+    at: de9ab91c5d9364742cbd13673711b3382be47a65
 ---
 
 Every prompt Cole types into an agent gets an exact, permanent id: the record id of that turn in the session's
@@ -129,8 +129,13 @@ the summary for Cole's instructions.
 
 Drover records sends as `message` events with their own time-ordered ids, the sender (`actor`), the target and the
 delivery result. If the connection fails and Drover queues the message in its mailbox, the event records
-`delivery.queued: true` and `delivery.via: "mailbox"`. A message delivered through Claude's inbox arrives as a peer
-turn from `drover (<actor>)`, so the transcript says who relayed it. A delegate's reply to a question stop is typed
+`delivery.queued: true` and `delivery.via: "mailbox"`. If Drover cannot find the session, the send fails before a
+message event is written. When the board has a live match on another machine, the error tells the sender where to
+retry.
+
+A message delivered through Claude's inbox arrives as a peer turn from `drover (<actor>)`, so the transcript says
+who relayed it. If the text starts with `/`, the send result adds a `warning` that it arrived as plain text. To run
+it as a slash command, type it into the session's pane with `tmux.send`. A delegate's reply to a question stop is typed
 into the session's pane. When a message reaches a handoff successor instead of the session it named, the event
 records that too. See [[agent-messaging]].
 
