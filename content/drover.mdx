@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 38
 aliases: [Drover daemon, truth file]
-updated: 2026-12-05
+updated: 2026-12-07
 sources:
   - title: Drover (GitHub)
     url: https://github.com/coletebou/drover
@@ -21,14 +21,14 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [skills/drover/SKILL.md, web/README.md]
-    at: e6d821fa3b776c07d269595776d4cb263b81378c
+    at: de9ab91c5d9364742cbd13673711b3382be47a65
 ---
 
 Drover is the control plane for Cole's [[agent-fleet|agent fleet]]. A small daemon runs on every machine, sees
-[[claude-code|Claude Code]] sessions, [[codex|Codex]] threads, Hermes sessions, Grok bots and the fleet manager, sorts
-them into who is waiting on Cole, who is working and who is idle, and lets Cole (or another agent) answer them, message
-them and launch new ones from a browser, a terminal, a Mac, an iPhone, a watch or a browser extension. It also keeps
-an append-only log of features, notes, messages and launches that people and agents both write.
+[[claude-code|Claude Code]] sessions, [[codex|Codex]] threads, Hermes and Antigravity CLI sessions, Grok bots and the
+fleet manager, sorts them into who is waiting on Cole, who is working and who is idle, and lets Cole (or another
+agent) answer them, message them and launch new ones from a browser, a terminal, a Mac, an iPhone, a watch or a browser
+extension. It also keeps an append-only log of features, notes, messages and launches that people and agents both write.
 
 Cole built it and publishes it as open source: [github.com/coletebou/drover](https://github.com/coletebou/drover),
 Apache 2.0. The daemon has zero npm dependencies and needs Node 24 and tmux.
@@ -77,6 +77,9 @@ never lands on a different question. `drover_fleet_summary` also reports stalls 
 unsent input, a final reply waiting on a decision, or a Claude worker that died or went idle without the completion
 text specified at launch.
 
+If a Claude Code session's registry still says `busy` after an hour with no change to its status or transcript,
+Drover checks the pane. It lists the session as idle only when the pane shows an idle prompt.
+
 Transitions become alerts: a dialog appearing, a session that stops on a question, a busy session going idle (with an
 excerpt of its last reply), a session dying, a host going dark, a launch, or a Grok bot asking for approval. Alerts
 land in the truth file and reach the browser, the Mac app, the iPhone and the watch. A browser notification for a
@@ -110,6 +113,11 @@ The actor is what makes the file useful for provenance. Cole's own clients (the 
 the owner; an agent writing through the MCP server is `mcp`; a hook is `hook`; a bot is `grok:<name>` and its writes
 are marked untrusted. [[message-ids]] covers why that matters.
 
+`drover_features_list` reads just the features and can filter by state, repo, title prefix or words. For example,
+`titlePrefix: "needs-owner:"` with `state: "in-progress"` finds open decisions waiting on the owner.
+`drover_features_get` reads one feature by its id or a unique prefix. `drover_feature_upsert` can add notes and
+links with `appendNotes` and `addLinks` in one call.
+
 ## How it reaches each agent
 
 - **Claude Code.** The live registry is `~/.claude/sessions/<pid>.json`. Replies are read from the session's transcript.
@@ -117,11 +125,21 @@ are marked untrusted. [[message-ids]] covers why that matters.
   [[agent-messaging|cross-session messaging]] uses, wrapped in the same envelope with the sender named `drover (<actor>)`.
   A session in bypass mode holds a message from a sender that does not declare its mode, so Drover declares the bypass
   class when the target has it. A unique tmux window name can also resolve to the running Claude session in that window.
+  Slash commands sent through the inbox arrive as ordinary messages. Drover warns you to use `drover_tmux_send` to
+  run the command in the pane.
 - **Codex.** The daemon owns one read-only `codex app-server` per host and reads threads through it; messages to a
   terminal thread go through `codex queue`.
+- **Antigravity CLI.** Drover reads agy's conversation summaries and transcript, including the last reply. A session
+  is live while agy holds its presence lock, and busy while a turn or background task is running. `drover_send`
+  finds the live session's tmux pane by process id and checks for dialogs before pasting.
+  `drover_sessions_answer` sends a key to a dialog in that pane.
 - **Headless sessions.** `claude -p` runs that Drover started, held open by the daemon, with stream JSON both ways.
 - **Any tmux pane.** Read the screen, send keys or text. A paste into a pane that shows a dialog is refused unless
   forced, because the Enter at the end of a paste would pick whatever option is selected.
+
+If the requested machine has no matching session and the cached board shows it live elsewhere, the send error
+says which host to use when you resend. A lookup also retries once if it skipped a recently written Claude Code
+registry file.
 
 If SSH cannot reach the target machine, the sender can keep the session message in a mailbox. The receiving daemon
 collects it using the aliases set in `DROVER_MAILBOX_PULL`. Timeouts and errors returned by the receiving machine
@@ -180,7 +198,8 @@ A few details make unattended launches work:
   ids and pool status without showing secret values.
 - **Placement.** Every daemon samples its machine's memory, swap, disk and CPU each minute and alerts on sustained
   trouble. `host: "auto"` picks an eligible machine with room for one more session, and a production machine can be
-  weighted down. A configured host guard can affect placement, and a launch gate can delay, move or refuse a launch.
+  weighted down. Placement skips recently unreachable machines and limits how long it waits for vitals. A configured
+  host guard can affect placement, and a launch gate can delay, move or refuse a launch.
 
 ## Search
 
@@ -194,6 +213,9 @@ or gone. `drover grep` runs ripgrep over the raw transcripts, tool output includ
 drover search why does the breaker trip
 drover grep turbo.json --roles tool_result
 ```
+
+`drover_search_fleet` returns compact hits with snippets capped at 240 characters by default. Pass `compact: false`
+for full hit records or `maxSnippetChars` to set the snippet length.
 
 Where a plugin connects it, search also asks the [[shared-brain|shared brain]] and fuses the two lists by rank. A
 search from a machine or project configured as off-limits never reaches the brain, and that check fails closed.
@@ -253,6 +275,10 @@ text), `drover_capture` to read a pane, `drover_launch` to start an agent, `drov
 `drover_search_fleet` to find what any session said. Cole's `wwa fleet` shorthand ("where we at", fleet-wide) uses
 these tools to check the fleet.
 
+`drover_sessions` can filter on the machine holding the sessions. Use `status: "busy,waiting"` for those states,
+`live: true` to leave out ended sessions, and `compact: true` for shorter rows. `drover_tmux_windows` can filter by
+tmux session, window name or `agentOnly` before capturing panes, and also takes `compact: true`.
+
 `drover_session_transcript` reads a compact live tail or pages through a whole transcript. `drover_prompts_list`
 finds past prompts across the fleet with secrets redacted. An agent that needs the owner's decision can use
 `drover_ask` to send it by text and receive the verified reply back in the session. On iMessage, an ask with one
@@ -277,7 +303,8 @@ over HTTPS with `tailscale serve`.
 ## Gotchas
 
 - **Restart the daemon after pulling new code.** `drover status` names the commit the daemon loaded and says when the
-  checkout has moved past it. Headless agents stop with the daemon (they can be resumed).
+  checkout has moved past it. `drover version` (also `--version` or `-V`) prints the CLI commit and the running
+  daemon's commit. Headless agents stop with the daemon (they can be resumed).
 - **Reads are cached.** The board refreshes in the background; pass `fresh: true` when a decision depends on the live
   value.
 - **Never force past a dialog guard without reading the pane.** A wrong Enter picks an option in someone else's
