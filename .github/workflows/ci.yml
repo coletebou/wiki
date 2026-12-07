@@ -101,7 +101,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: The built site, as it would be published
-        run: node scripts/safety-lint.mjs --dist dist
+        run: node scripts/safety-lint.mjs --dist-only dist
 
   gitleaks:
     name: gitleaks

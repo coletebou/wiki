@@ -4,6 +4,7 @@
 //   node scripts/safety-lint.mjs                 every tracked text file
 //   node scripts/safety-lint.mjs a.mdx b.md      just these files
 //   node scripts/safety-lint.mjs --dist dist     also every text file of the built site
+//   node scripts/safety-lint.mjs --dist-only dist only every text file of the built site (skip tracked sources)
 //   node scripts/safety-lint.mjs --pr            also the pull request's title, body and commit messages (in CI)
 //
 // Findings are masked and deny-listed phrases are never printed: a public repository's CI logs are public too.
@@ -29,6 +30,7 @@ const flag = (name) => {
   return value && !value.startsWith('--') ? value : true;
 };
 const distDir = flag('--dist');
+const distOnlyDir = flag('--dist-only');
 const pr = flag('--pr');
 
 function tracked() {
@@ -63,19 +65,22 @@ const check = (label, text, file) => {
   for (const hit of scanText(text, { table })) findings.push({ label, file, ...hit });
 };
 
-const files = args.length ? args : tracked();
-// File names are published too: a page's slug is its path, its URL and its branch.
-if (!args.length) check('file paths', files.join('\n'), null);
-for (const rel of files) {
-  const norm = rel.replace(/\\/g, '/').replace(/^\.\//, '');
-  if (SKIP.has(norm) || BINARY.test(norm)) continue;
-  const abs = path.resolve(ROOT, norm);
-  if (!existsSync(abs) || !statSync(abs).isFile()) continue;
-  check(norm, readFileSync(abs, 'utf8'), norm);
+if (!distOnlyDir) {
+  const files = args.length ? args : tracked();
+  // File names are published too: a page's slug is its path, its URL and its branch.
+  if (!args.length) check('file paths', files.join('\n'), null);
+  for (const rel of files) {
+    const norm = rel.replace(/\\/g, '/').replace(/^\.\//, '');
+    if (SKIP.has(norm) || BINARY.test(norm)) continue;
+    const abs = path.resolve(ROOT, norm);
+    if (!existsSync(abs) || !statSync(abs).isFile()) continue;
+    check(norm, readFileSync(abs, 'utf8'), norm);
+  }
 }
 
-if (distDir) {
-  const dist = path.resolve(ROOT, distDir === true ? 'dist' : distDir);
+const targetDist = distDir || distOnlyDir;
+if (targetDist) {
+  const dist = path.resolve(ROOT, targetDist === true ? 'dist' : targetDist);
   if (!existsSync(dist)) {
     console.error(`safety-lint: ${dist} does not exist; build the site first`);
     process.exit(2);
