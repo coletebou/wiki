@@ -244,6 +244,9 @@ test('an agent\'s reply is read strictly', () => {
   assert.throws(() => parseAdapterReply('SUMMARY: Something changed in the file.\nHere is the page...'), /neither UNCHANGED nor a body/);
   const prompt = adapterPrompt({ slug: 's', title: 'T', instructions: 'RULES', source: 'PAGE', sources: [{ repo: DX, files: [{ path: 'a', status: 'modified', patch: '@@', current: 'x', url: 'u' }] }] });
   assert.match(prompt, /RULES[\s\S]*<<<BODY[\s\S]*"patch": "@@"[\s\S]*PAGE$/);
+  assert.doesNotMatch(prompt, /"note"|"incomplete"/);
+  const long = adapterPrompt({ slug: 's', title: 'T', instructions: 'RULES', source: 'PAGE', sources: [{ repo: DX, files: [{ path: 'a', status: 'modified', patch: '@@', current: null, incomplete: false, note: 'WHOLE', url: 'u' }] }] });
+  assert.match(long, /"current": null,\n\s+"note": "WHOLE"/);
 });
 
 // ── The reader ────────────────────────────────────────────────────────────────────────────────────────────────────

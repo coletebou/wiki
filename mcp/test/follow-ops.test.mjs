@@ -246,15 +246,26 @@ test('a file GitHub gives no patch for is still shown to the agent, and one too 
   const [file] = (await briefFor({ input: { page: 'prose' }, source: small.source, reader: small.reader })).sources[0].files;
   assert.match(file.patch, /^\+bind b$/m);
   assert.equal(file.incomplete, false);
+  assert.equal(file.note, undefined, 'a file sent whole needs no note');
   const ok = await adaptOp({ input: { page: 'prose', unchanged: true, summary: 'Only a binding the page never mentions was added.' }, ...small });
   assert.deepEqual([ok.held_for_review, ok.unread], [false, []]);
 
+  const long = (word) => `${Array.from({ length: 3000 }, (_, i) => `${word} line ${i} ${'x'.repeat(40)}`).join('\n')}\n`;
+
+  // A long file with a small change is sent as its difference alone. That difference is all of it, and the brief
+  // says so: left unsaid, an agent reports the missing text as a file it could not read.
+  const grown = noPatch(long('same'), `${long('same')}bind b\n`);
+  const [longFile] = (await briefFor({ input: { page: 'prose' }, source: grown.source, reader: grown.reader })).sources[0].files;
+  assert.deepEqual([longFile.current, longFile.patch_cut, longFile.incomplete], [null, false, false]);
+  assert.match(longFile.patch, /^\+bind b$/m);
+  assert.equal(longFile.note, 'Too long to include whole. The patch is the complete difference, so this file was shown in full.');
+
   // A file that is both too long to send whole and changed too much to send as a difference was not read:
   // the page is not quietly marked as in step with it.
-  const long = (word) => `${Array.from({ length: 3000 }, (_, i) => `${word} line ${i} ${'x'.repeat(40)}`).join('\n')}\n`;
   const huge = noPatch(long('old'), long('new'));
   const [cutFile] = (await briefFor({ input: { page: 'prose' }, source: huge.source, reader: huge.reader })).sources[0].files;
   assert.deepEqual([cutFile.current, cutFile.patch_cut, cutFile.incomplete], [null, true, true]);
+  assert.equal(cutFile.note, undefined);
   const held = await adaptOp({ input: { page: 'prose', unchanged: true, summary: 'Nothing in what was shown bears on the page.' }, ...huge });
   assert.deepEqual([held.held_for_review, held.unread], [true, ['coletebou/dx: base/tmux.conf']]);
   const sent = huge.proposals.at(-1);
