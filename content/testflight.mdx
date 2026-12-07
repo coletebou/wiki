@@ -6,7 +6,7 @@ summary: >-
 table: atelier
 folio: 70
 aliases: [beta testing, public beta, private beta, Beta App Review, public link]
-updated: 2026-10-28
+updated: 2026-12-07
 sources:
   - title: TestFlight (Apple Developer)
     url: https://developer.apple.com/testflight/
@@ -21,7 +21,7 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [.github/workflows/signed.yml]
-    at: bae29e01b6f30600caadca75919814f8a6be9920
+    at: de9ab91c5d9364742cbd13673711b3382be47a65
 ---
 
 TestFlight is Apple's beta testing service. You upload a build to [[app-store-connect|App Store Connect]], put it in
@@ -93,6 +93,8 @@ Two lessons from that app shape how Cole treats a TestFlight build:
 [[github-actions|GitHub Actions]] archives the iPhone app (with the [[apple-watch-apps|Apple Watch app]], the widgets
 and the [[safari-extensions|Safari extension]] embedded inside it) and uploads it to TestFlight with an App Store
 Connect API key; each app needed its App Store Connect record before the first upload worked.
+Before each TestFlight upload, bump the build number (`CURRENT_PROJECT_VERSION`) in `native/project.yml` and
+`native/**/project.part.yml`.
 
 For your own phone, internal TestFlight is the cable-free alternative to running from Xcode; the trade-offs are on
 [[push-to-your-phone#testflight-the-cable-free-route|pushing straight to your phone]].
