@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 38
 aliases: [Drover daemon, truth file]
-updated: 2026-12-07
+updated: 2026-12-08
 sources:
   - title: Drover (GitHub)
     url: https://github.com/coletebou/drover
@@ -21,14 +21,15 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [skills/drover/SKILL.md, web/README.md]
-    at: adfde16fd8228a87e355c562a3c6ed50594ac45e
+    at: 77186242833fd9fd063f1d42f574d6c09ed0a619
 ---
 
 Drover is the control plane for Cole's [[agent-fleet|agent fleet]]. A small daemon runs on every machine, sees
 [[claude-code|Claude Code]] sessions, [[codex|Codex]] threads, Hermes and Antigravity CLI sessions, Grok bots and the
-fleet manager, sorts them into who is waiting on Cole, who is working and who is idle, and lets Cole (or another
-agent) answer them, message them and launch new ones from a browser, a terminal, a Mac, an iPhone, a watch or a browser
-extension. It also keeps an append-only log of features, notes, messages and launches that people and agents both write.
+fleet manager, and sorts them into who is waiting on Cole, who is working and who is idle. Cole or a delegate can
+answer waiting sessions. People and agents can message sessions and launch new ones from a browser, a terminal, a
+Mac, an iPhone, a watch or a browser extension. It also keeps an append-only log of features, notes, messages and
+launches that people and agents both write.
 
 Cole built it and publishes it as open source: [github.com/coletebou/drover](https://github.com/coletebou/drover),
 Apache 2.0. The daemon has zero npm dependencies and needs Node 24 and tmux.
@@ -80,10 +81,15 @@ text specified at launch.
 If a Claude Code session's registry still says `busy` after an hour with no change to its status or transcript,
 Drover checks the pane. It lists the session as idle only when the pane shows an idle prompt.
 
+A working strip leads with the session's tmux window summary when it has one, otherwise with the last pane line.
+A finished strip uses the finished text first and falls back to the summary. A waiting strip still leads with the ask.
+
 Transitions become alerts: a dialog appearing, a session that stops on a question, a busy session going idle (with an
 excerpt of its last reply), a session dying, a host going dark, a launch, or a Grok bot asking for approval. Alerts
-land in the truth file and reach the browser, the Mac app, the iPhone and the watch. A browser notification for a
-bot approval opens the card that shows the whole request. Categories, sounds and quiet hours are fleet-wide settings.
+land in the truth file and normally reach the browser, the Mac app, the iPhone and the watch. While a delegate is
+active, those clients show only its escalations by default. `DROVER_DELEGATE_QUIET_DEVICES=off` restores all
+device alerts. A browser notification for a bot approval opens the card that shows the whole request. Categories,
+sounds and quiet hours are fleet-wide settings.
 
 Claude Code's own `Notification` hook feeds the board too: Cole's [[hooks|hook]] appends a `notify` event the moment a
 session asks for a human.
@@ -107,6 +113,7 @@ events.
 | `chat`, `status` | Replies and status reports from the manager and bots |
 | `receipt`, `approval` | Who read a bot message or reply, and the steps in a bot's approval request |
 | `notify` | An alert, including a hook's "this session needs you" |
+| `delegate` | A delegate's actions, recorded as `delegate:<id>` |
 | `op` | Every write any front made, with its actor, arguments (secrets redacted) and result |
 
 The actor is what makes the file useful for provenance. Cole's own clients (the browser, the apps, the CLI) write as
@@ -284,13 +291,21 @@ these tools to check the fleet.
 
 `drover_sessions` can filter on the machine holding the sessions. Use `status: "busy,waiting"` for those states,
 `live: true` to leave out ended sessions, and `compact: true` for shorter rows. `drover_tmux_windows` can filter by
-tmux session, window name or `agentOnly` before capturing panes, and also takes `compact: true`.
+tmux session, window name or `agentOnly` before capturing panes, and also takes `compact: true`. Compact window rows
+drop the pane tail but keep `aiGist` and `aiState` when set. Drover reads them from the window's `@ai_gist` and
+`@ai_state` options, or from saved window summaries when the host is down.
 
 `drover_session_transcript` reads a compact live tail or pages through a whole transcript. `drover_prompts_list`
 finds past prompts across the fleet with secrets redacted. An agent that needs the owner's decision can use
-`drover_ask` to send it by text and receive the verified reply back in the session. On iMessage, an ask with one
-question and options also sends a native poll when the `imsg` bridge can send one. A vote answers the ask, and a text
-reply still works. `DROVER_ASK_IMESSAGE_POLLS=off` keeps iMessage asks text-only.
+`drover_ask` to receive a verified reply back in the session. The ask hub texts Cole unless it has an active delegate,
+in which case the first active delegate gets the ask first. By default the hub holds the ask for up to ten minutes,
+or three for an urgent ask. If the hold expires with the ask still open, or the delegate escalates it, the hub texts
+Cole. On iMessage, an ask with one question and options also sends a native poll when the `imsg` bridge can send
+one. A vote answers the ask, and a text reply still works. `DROVER_ASK_IMESSAGE_POLLS=off` keeps iMessage asks text-only.
+
+A delegate can also handle pages and eligible alerts from waiting or failed sessions. It acts on the ask hub with its
+own credential through `drover delegate rpc` or `/api/delegate/*`. Those routes accept only delegate credentials and
+have no MCP tool.
 
 ## Installing it
 
