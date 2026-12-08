@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 32
 aliases: [record ids, turn ids]
-updated: 2026-12-07
+updated: 2026-12-08
 sources:
   - title: Claude Code sessions (where transcripts are stored)
     url: https://code.claude.com/docs/en/sessions
@@ -22,7 +22,7 @@ follows:
     at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
   - repo: coletebou/drover
     paths: [web/README.md]
-    at: adfde16fd8228a87e355c562a3c6ed50594ac45e
+    at: 77186242833fd9fd063f1d42f574d6c09ed0a619
 ---
 
 Every prompt Cole types into an agent gets an exact, permanent id: the record id of that turn in the session's
@@ -138,6 +138,10 @@ who relayed it. If the text starts with `/`, the send result adds a `warning` th
 it as a slash command, type it into the session's pane with `tmux.send`. A delegate's reply to a question stop is typed
 into the session's pane. When a message reaches a handoff successor instead of the session it named, the event
 records that too. See [[agent-messaging]].
+
+Drover records a delegate's actions as `delegate` events under `delegate:<id>`. To change policy, the delegate has
+to cite the `channel` and `messageId` of the owner's own verified instruction. That instruction has to be under
+30 minutes old and can only be used once.
 
 When `claude/drover-events/` exists, new events go into a file for the event's UTC day. Reads include the daily
 files and the read-only `claude/drover-events.jsonl` base, with duplicates folded by event id.
