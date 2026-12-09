@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 29
 aliases: [agent fleet]
-updated: 2026-10-28
+updated: 2026-12-09
 sources:
   - title: Claude Code, run agents in parallel
     url: https://code.claude.com/docs/en/agents
@@ -121,8 +121,9 @@ Each of these is a page of its own, and each is one view of the diagram above.
 
 [[hooks|Hooks]] are commands Claude Code and Codex run at points in a session's life: when it starts, before each
 model call, when a turn ends, before compaction, when it ends. Cole's hooks load the repo's memory and open items at
-start, rename the tmux window, watch the context window, retry failed API turns, file background reflections,
-capture each prompt for later, report sessions that need a human to Drover, and give subagents their contract.
+start, surface matching [[shared-brain|shared brain]] notes automatically on prompts and failing commands, rename the
+tmux window, watch the context window, retry failed API turns, file background reflections, capture each prompt for
+later, report sessions that need a human to Drover, and give subagents their contract.
 
 ### Messages between sessions
 

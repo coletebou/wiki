@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 30
 aliases: [Claude Code hooks, Codex hooks]
-updated: 2026-10-28
+updated: 2026-12-09
 sources:
   - title: Claude Code hooks reference
     url: https://code.claude.com/docs/en/hooks
@@ -82,6 +82,7 @@ about a dozen of them.
 | `UserPromptSubmit`, `PostToolBatch` | context advisor | Watches the context window; starts background reflections and suggests a fresh session at the right moment. |
 | `UserPromptSubmit` | request capture | Spools the prompt, with where it came from, for later processing. See [[message-ids]]. |
 | `UserPromptSubmit` | issue focus | Remembers which issue the session is about, for the [[claude-code-status-line\|status line]]'s link. |
+| `UserPromptSubmit`, `PostToolUse` (`Bash`) | brain recall | Checks local memory and a local [[shared-brain\|shared brain]] mirror for matching notes on prompts and command errors, asks Jev whether they apply, and injects verified hits once per session. |
 | `UserPromptExpansion`, `PreToolUse` | handoff record | When `/handoff` runs, adds one step: record the handoff as an open item (see [[handoff-chains]]). |
 | `PreToolUse` (`Bash`) | merge gate | Blocks `gh pr merge` while reviewer-bot findings on the head commit are unanswered (see [[git]]). |
 | `PostToolUse` (`Bash`) | track cwd | Records a `cd` into another checkout, so the status line shows where work really happens. |
@@ -180,6 +181,23 @@ jq -nc '{hookSpecificOutput: {hookEventName: "SubagentStart", additionalContext:
   "agent'"'"'s own instructions call for it. When naming code as a cause, state whether it was " +
   "read or run.")}}'
 ```
+
+## Automatic brain recall
+
+Agents are instructed to search the [[shared-brain|shared brain]] before guessing, yet a session will still spend
+minutes debugging a quirk that another session already documented. The `brain-recall` hook runs on `UserPromptSubmit`
+and after `Bash` tool calls to surface relevant notes automatically without flooding the context window:
+
+1. **Cheap deterministic filter.** On tool output, read-only commands are skipped and only lines carrying error signals
+   pass through. A local FTS5 index matches declared trigger phrases and rare technical identifiers, filtering out
+   common English words against `/usr/share/dict/words` so topic overlap alone does not fire.
+2. **Local hybrid brain mirror.** Instead of waiting on a remote search on every turn, each machine keeps a synced
+   SQLite mirror of trusted brain entries (`mirror.sqlite`) with packed float32 vectors embedded locally via
+   [[drover|Drover]]'s `search.embed` op. Hybrid keyword and vector search finishes in tens of milliseconds locally,
+   refreshes incrementally in the background, and falls back to the remote brain API when the mirror is unavailable.
+3. **Judge gate and deduplication.** Shortlisted candidates are scored by Jev against the prompt or failure output.
+   Only notes that clear the relevance threshold are returned in `additionalContext`, and each note is injected at most
+   once per session. Like every other hook, any timeout or missing dependency fails open with exit 0.
 
 ## How Cole writes hooks
 

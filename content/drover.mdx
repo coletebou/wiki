@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 38
 aliases: [Drover daemon, truth file]
-updated: 2026-12-08
+updated: 2026-12-09
 sources:
   - title: Drover (GitHub)
     url: https://github.com/coletebou/drover
@@ -21,7 +21,7 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [skills/drover/SKILL.md, web/README.md]
-    at: 77186242833fd9fd063f1d42f574d6c09ed0a619
+    at: f5106c29800a5cb22bc1ef304308385505b9336a
 ---
 
 Drover is the control plane for Cole's [[agent-fleet|agent fleet]]. A small daemon runs on every machine, sees
@@ -233,6 +233,12 @@ for full hit records or `maxSnippetChars` to set the snippet length.
 
 Where a plugin connects it, search also asks the [[shared-brain|shared brain]] and fuses the two lists by rank. A
 search from a machine or project configured as off-limits never reaches the brain, and that check fails closed.
+
+The daemon also exposes its warm local embedder directly through the `search.embed` op, so other tools on the same
+machine (such as the [[hooks#automatic-brain-recall|brain-recall hook]]'s local mirror) reuse the loaded
+`llama-server` model instead of running a second copy. Background transcript indexing yields when interactive
+`search.embed` requests arrive and uses single-item CPU batches on Linux so historical backfills do not block live
+queries.
 
 ## Waiting on workers
 
