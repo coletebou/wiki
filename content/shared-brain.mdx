@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 37
 aliases: [badland-brain, brain]
-updated: 2026-10-28
+updated: 2026-12-09
 sources:
   - title: badland-brain (GitHub)
     url: https://github.com/coletebou/badland-brain
@@ -93,6 +93,18 @@ does not.
   each, merged by reciprocal rank fusion. Recency, importance and a diversity pass pick the top six. Exact identifiers
   (ports, flags, host names) and loose questions both work, and if the embedding provider is down, search answers from
   the keyword leg alone.
+- **Split embedding lanes keep text search local.** Text entries and text queries embed locally through a loopback
+  `llama-server` running an on-device embedding model (`embeddinggemma-2`, 768 dimensions) into a dedicated text vector
+  table, while image and media entries stay on the multimodal cloud embedder. That keeps text search off the network
+  round trip to a remote embedding API without losing multimodal lookup for photos.
+- **Query caching and quiet recall.** A short-lived in-process query cache (invalidated whenever an entry is written or
+  superseded) answers repeated lookups in tens of milliseconds. Automated callers pass `recordRecall=false` so
+  background checks never inflate an entry's recall count.
+- **Incremental export and local hybrid mirrors.** An export endpoint streams trusted entries with cursor pagination
+  and a `since` watermark so any machine can keep a local SQLite mirror (`mirror.sqlite`) with FTS5 and packed float32
+  vectors embedded locally through [[drover|Drover]]'s `search.embed` op. Local mirror lookups run hybrid keyword and
+  vector search in tens of milliseconds on the machine itself, falling back to the remote brain API (over direct
+  [[tailscale|Tailscale]] HTTPS when available) if the mirror is missing or cold.
 - **The index is derived.** It can be rebuilt from MongoDB at any time, beside the live one, and swapped in while the
   server keeps answering.
 - **Facts change; history stays.** Supersede uses compare-and-set on the content hash and keeps every old version.
@@ -133,6 +145,21 @@ codex mcp add brain --url http://127.0.0.1:8270/mcp --bearer-token-env-var BRAIN
 
 Cole runs a small script per machine that does both with that machine's own keys. To try it yourself, the repository
 starts with Docker Compose in a few commands, including an offline embedder that needs no API key.
+
+## Automatic recall
+
+Telling every agent to call `brain_search` before guessing helps, but models still forget when a familiar command fails
+or a prompt uses a term whose real rule lives in a past note. Cole closes that gap with a `brain-recall` hook on
+`UserPromptSubmit` and `PostToolUse` (see [[hooks#automatic-brain-recall|Hooks]]).
+
+1. **Deterministic local gate.** On a prompt or a failing command, a local SQLite FTS5 index checks declared triggers
+   and rare technical identifiers (ordinary English words are filtered out against `/usr/share/dict/words`, and read
+   commands are ignored so viewing a log file full of error strings does not fire).
+2. **Local brain mirror.** Trusted brain entries are searched locally in the machine's synced mirror (keyword FTS5 plus
+   float32 vector dot products using Drover's warm local embedder), with a remote API fallback when needed.
+3. **Calibrated judge.** Candidates go to Jev, a small judge model from TypeSafe, which scores whether each note
+   genuinely applies to the current prompt or error. Only notes that clear the threshold are injected as
+   `additionalContext`, at most once per session.
 
 ## Where it fits
 
