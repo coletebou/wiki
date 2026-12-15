@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 38
 aliases: [Drover daemon, truth file]
-updated: 2026-12-09
+updated: 2026-12-15
 sources:
   - title: Drover (GitHub)
     url: https://github.com/coletebou/drover
@@ -21,7 +21,7 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [skills/drover/SKILL.md, web/README.md]
-    at: f5106c29800a5cb22bc1ef304308385505b9336a
+    at: e3b0320fcfa24d5b18410744731f8c119e28d22a
 ---
 
 Drover is the control plane for Cole's [[agent-fleet|agent fleet]]. A small daemon runs on every machine, sees
@@ -135,7 +135,9 @@ links with `appendNotes` and `addLinks` in one call.
   Slash commands sent through the inbox arrive as ordinary messages. Drover warns you to use `drover_tmux_send` to
   run the command in the pane.
 - **Codex.** The daemon owns one read-only `codex app-server` per host and reads threads through it; messages to a
-  terminal thread go through `codex queue`.
+  terminal thread go through `codex queue`. When looking up a session by id, Drover checks Claude, the OpenClaw manager,
+  Hermes and Antigravity before asking Codex for its thread list. It waits for the list for up to five seconds by default
+  (`DROVER_CODEX_LOOKUP_MS`, default `5000`) and skips the Codex lookup for 15 seconds after a timeout or failure.
 - **Antigravity CLI.** Drover reads agy's conversation summaries and transcript, including the last reply. A session
   is live while agy holds its presence lock, and busy while a turn or background task is running. `drover_send`
   finds the live session's tmux pane by process id and checks for dialogs before pasting.
@@ -236,9 +238,13 @@ search from a machine or project configured as off-limits never reaches the brai
 
 The daemon also exposes its warm local embedder directly through the `search.embed` op, so other tools on the same
 machine (such as the [[hooks#automatic-brain-recall|brain-recall hook]]'s local mirror) reuse the loaded
-`llama-server` model instead of running a second copy. Background transcript indexing yields when interactive
-`search.embed` requests arrive and uses single-item CPU batches on Linux so historical backfills do not block live
-queries.
+`llama-server` model instead of running a second copy. Background transcript indexing waits for active interactive
+embeds before sending another batch and lets a batch already accepted by `llama-server` finish.
+
+`llama-server` runs with two slots. On Linux, a backfill sends one input at a time by default, leaving the second
+slot free for `search.semantic` or `search.embed` while the batch runs. On macOS the default is 16 inputs per batch.
+`DROVER_EMBED_BATCH` overrides either default, up to 64. On a CPU host, a batch of more than one input occupies
+both slots until the request finishes.
 
 ## Waiting on workers
 
