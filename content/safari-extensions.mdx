@@ -6,7 +6,7 @@ summary: >-
 table: atelier
 folio: 73
 aliases: [Safari web extension, safari-web-extension-packager, safari-web-extension-converter]
-updated: 2026-10-28
+updated: 2026-12-16
 sources:
   - title: Safari web extensions (Apple Developer)
     url: https://developer.apple.com/documentation/safariservices/safari-web-extensions
@@ -23,7 +23,7 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [native/Extensions/safari/DESIGN.md]
-    at: bae29e01b6f30600caadca75919814f8a6be9920
+    at: 6aee70c115312f8c767c1ad5f85df109ac40ab0e
 ---
 
 A Safari web extension is a browser extension for Safari on the Mac, iPhone, iPad and Vision Pro, written with the
@@ -95,8 +95,9 @@ The Chrome extension is "the single source of the UI and logic," and Safari gets
   extension.
 - **Native code does what Safari can't.** Notifications go through the native handler and appear as the containing
   app's notifications, with its Reply and Open actions. Calls to the daemon's ops are proxied through native code, so
-  they need no host permission, and a request that times out is reported as an error and never retried, so a reply is
-  never sent twice.
+  the proxy needs no host permission. If the native call times out, read-only ops such as `prompts.list` and `focus.get`
+  can fall back to the browser's `fetch`. A mutation such as `sessions.answer` returns an error after one attempt, so
+  the extension cannot send the same reply twice by retrying.
 
 The extension's README also keeps an honest verification log: which builds and tests actually ran (an unsigned
 `xcodebuild` of both apps with the extension embedded, 42 native XCTest cases, 50 Node tests) and what had not yet run
