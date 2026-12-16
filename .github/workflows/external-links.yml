@@ -43,7 +43,7 @@ jobs:
         with:
           fail: true
           args: >-
-            --no-progress --max-concurrency 4 --max-retries 3 --retry-wait-time 5 --timeout 30
+            --no-progress --max-concurrency 4 --max-retries 3 --retry-wait-time 5 --timeout 60
             --host-concurrency 2 --host-request-interval 500ms
             --root-dir '${{ github.workspace }}/dist'
             --scheme https --scheme http
