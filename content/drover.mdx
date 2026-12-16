@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 38
 aliases: [Drover daemon, truth file]
-updated: 2026-12-15
+updated: 2026-12-16
 sources:
   - title: Drover (GitHub)
     url: https://github.com/coletebou/drover
@@ -21,7 +21,7 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [skills/drover/SKILL.md, web/README.md]
-    at: e3b0320fcfa24d5b18410744731f8c119e28d22a
+    at: 6aee70c115312f8c767c1ad5f85df109ac40ab0e
 ---
 
 Drover is the control plane for Cole's [[agent-fleet|agent fleet]]. A small daemon runs on every machine, sees
@@ -63,7 +63,7 @@ transcript and the daemon know what is really going on.
 
 ```sh
 drover serve                       # the daemon, in the foreground
-drover open                        # the browser UI, with its token
+drover open                        # open the browser UI with a one-time sign-in link that expires after 60 seconds
 drover op sessions.list '{"host":"<alias>","live":true,"compact":true,"limit":10}'
 drover op tmux.capture '{"target":"agents:3","lines":40}'
 drover op sessions.message '{"id":"webapp-f8","text":"status?"}'
@@ -224,6 +224,9 @@ reflections, and searches it by meaning and by exact words. It computes vectors 
 on loopback by `llama-server`. `drover search` merges answers from reachable fleet hosts, scoped to the caller's
 identity when a fleet catalog is configured. A hub can also index archived transcripts from machines that are down
 or gone. `drover grep` runs ripgrep over the raw transcripts, tool output included.
+
+The daemon reads and writes the index on a worker thread so large scans leave the main thread free to serve other ops.
+`DROVER_SEARCH_WORKER=off` puts index reads and writes back on the main thread.
 
 ```sh
 drover search why does the breaker trip
