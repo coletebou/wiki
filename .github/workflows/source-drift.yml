@@ -5,8 +5,11 @@
 name: source-drift
 
 on:
+  # After the day's run of adapt (about 10:41 UTC, 09:41 in summer), so the issue lists what that run left
+  # behind, not what it was about to fix. An earlier report kept the issue open for a day over pages that
+  # were back in step four hours later.
   schedule:
-    - cron: '23 6 * * *'
+    - cron: '23 12 * * *'
   workflow_dispatch:
 
 permissions: {}
