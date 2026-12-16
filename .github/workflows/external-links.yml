@@ -33,11 +33,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # The built pages link to each other from the site root ("/pinakes/"). Without a root directory lychee
+      # cannot resolve those and counts every one as an error, which fails the run whatever the web says.
+      # With it they become file links, and the scheme filter leaves them to the links check in ci.yml.
+      # Many links go to the same few hosts (GitHub, Cloudflare), which answer a burst from one address with
+      # 503s and dropped streams: two requests a host at a time, half a second apart, and a longer wait
+      # before each retry.
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           fail: true
           args: >-
-            --no-progress --max-concurrency 4 --max-retries 3 --timeout 30
+            --no-progress --max-concurrency 4 --max-retries 3 --retry-wait-time 5 --timeout 60
+            --host-concurrency 2 --host-request-interval 500ms
+            --root-dir '${{ github.workspace }}/dist'
             --scheme https --scheme http
             --accept '200..=299,403,429'
             --exclude '^https://wiki\.coletebou\.com'
