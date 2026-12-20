@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 38
 aliases: [Drover daemon, truth file]
-updated: 2026-12-16
+updated: 2026-12-20
 sources:
   - title: Drover (GitHub)
     url: https://github.com/coletebou/drover
@@ -21,7 +21,7 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [skills/drover/SKILL.md, web/README.md]
-    at: 6aee70c115312f8c767c1ad5f85df109ac40ab0e
+    at: 024b97a60a1f7fa41dd6742cbeebf0dea61e70bb
 ---
 
 Drover is the control plane for Cole's [[agent-fleet|agent fleet]]. A small daemon runs on every machine, sees
@@ -76,7 +76,7 @@ showing a permission dialog or a question with options appears in the first lane
 one key answers it. Before sending a key, Drover checks that the screen still shows the dialog you saw, so an answer
 never lands on a different question. `drover_fleet_summary` also reports stalls that may show no dialog, such as
 unsent input, a final reply waiting on a decision, or a Claude worker that died or went idle without the completion
-text specified at launch.
+text specified at launch. A stall counts for three days after it began; after that, the session is only left open.
 
 If a Claude Code session's registry still says `busy` after an hour with no change to its status or transcript,
 Drover checks the pane. It lists the session as idle only when the pane shows an idle prompt.
@@ -223,7 +223,10 @@ Every daemon indexes what was said in its sessions (with subagents), Codex rollo
 reflections, and searches it by meaning and by exact words. It computes vectors with a local embedding model served
 on loopback by `llama-server`. `drover search` merges answers from reachable fleet hosts, scoped to the caller's
 identity when a fleet catalog is configured. A hub can also index archived transcripts from machines that are down
-or gone. `drover grep` runs ripgrep over the raw transcripts, tool output included.
+or gone. `drover grep` runs ripgrep over the raw transcripts, tool output included. Use `--live` to search only
+running agents or `--tmux` to search only agents running in a tmux pane. Hits from running agents carry their live
+status and pane when available. For these filtered searches, hosts running older Drover versions are named in notes
+and their hits are left out.
 
 The daemon reads and writes the index on a worker thread so large scans leave the main thread free to serve other ops.
 `DROVER_SEARCH_WORKER=off` puts index reads and writes back on the main thread.
@@ -317,6 +320,9 @@ in which case the first active delegate gets the ask first. By default the hub h
 or three for an urgent ask. If the hold expires with the ask still open, or the delegate escalates it, the hub texts
 Cole. On iMessage, an ask with one question and options also sends a native poll when the `imsg` bridge can send
 one. A vote answers the ask, and a text reply still works. `DROVER_ASK_IMESSAGE_POLLS=off` keeps iMessage asks text-only.
+
+The hub's `ask.page` op can also text the owner a message with up to four pictures or PDFs over Telegram or iMessage;
+SMS names the files instead. Work-looking words are sent only when `DROVER_ASK_WORK_PAGES=on`.
 
 A delegate can also handle pages and eligible alerts from waiting or failed sessions. It acts on the ask hub with its
 own credential through `drover delegate rpc` or `/api/delegate/*`. Those routes accept only delegate credentials and
