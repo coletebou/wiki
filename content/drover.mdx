@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 38
 aliases: [Drover daemon, truth file]
-updated: 2026-12-20
+updated: 2026-12-21
 sources:
   - title: Drover (GitHub)
     url: https://github.com/coletebou/drover
@@ -21,7 +21,7 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [skills/drover/SKILL.md, web/README.md]
-    at: 024b97a60a1f7fa41dd6742cbeebf0dea61e70bb
+    at: 5dfcfc4d65e79e47f92a4f469944b556bbf1ed59
 ---
 
 Drover is the control plane for Cole's [[agent-fleet|agent fleet]]. A small daemon runs on every machine, sees
@@ -139,9 +139,11 @@ links with `appendNotes` and `addLinks` in one call.
   Hermes and Antigravity before asking Codex for its thread list. It waits for the list for up to five seconds by default
   (`DROVER_CODEX_LOOKUP_MS`, default `5000`) and skips the Codex lookup for 15 seconds after a timeout or failure.
 - **Antigravity CLI.** Drover reads agy's conversation summaries and transcript, including the last reply. A session
-  is live while agy holds its presence lock, and busy while a turn or background task is running. `drover_send`
-  finds the live session's tmux pane by process id and checks for dialogs before pasting.
-  `drover_sessions_answer` sends a key to a dialog in that pane.
+  is live while agy holds its presence lock, and busy while a turn or background task is running. Drover matches the
+  live process id to agy running as the pane's own command or as its foreground job while the pane shows agy. The
+  foreground match covers agy typed into the pane's shell or started by a launcher. The session list can fall back
+  to a lone agy pane in the same working directory. Sending and answering require a live match by process id.
+  `drover_send` checks for dialogs before pasting, and `drover_sessions_answer` sends a key to a dialog in that pane.
 - **Headless sessions.** `claude -p` runs that Drover started, held open by the daemon, with stream JSON both ways.
 - **Any tmux pane.** Read the screen, send keys or text. A paste into a pane that shows a dialog is refused unless
   forced, because the Enter at the end of a paste would pick whatever option is selected.
