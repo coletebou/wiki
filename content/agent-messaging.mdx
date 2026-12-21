@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 33
 aliases: [cross-session messaging, peer messages]
-updated: 2026-12-08
+updated: 2026-12-21
 sources:
   - title: Message your other Claude Code sessions
     url: https://code.claude.com/docs/en/cross-session-messaging
@@ -19,7 +19,7 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [skills/drover/SKILL.md, web/README.md]
-    at: 024b97a60a1f7fa41dd6742cbeebf0dea61e70bb
+    at: 5dfcfc4d65e79e47f92a4f469944b556bbf1ed59
   - repo: coletebou/dx
     paths: [docs/workflow/briefs.md]
     at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
@@ -101,8 +101,10 @@ drover op sessions.message '{"host":"<fleet-alias>","id":"schema-reader","text":
 - **Across engines.** An interactive Claude session gets the message in its inbox socket, a Codex thread in a terminal
   through `codex queue`, a headless session through the daemon that holds it, and a Hermes session through its gateway.
   A message to Hermes can answer a pending question. Approval choices go through `sessions.answer`. A live Antigravity
-  session appears in `drover_sessions` under `antigravity`. `drover_send` uses the session's process to find its tmux
-  pane and refuses to paste over a dialog. `sessions.answer` handles the dialog. A Grok bot gets the message through
+  session appears in `drover_sessions` under `antigravity`. `drover_send` finds its tmux pane by matching the session's
+  process to the pane's own process or to the terminal's foreground job while the pane shows `agy`. This covers `agy`
+  typed into the pane's shell or started by a launcher. A stopped or background job has no pane for delivery.
+  `drover_send` refuses to paste over a dialog. `sessions.answer` handles the dialog. A Grok bot gets the message through
   its Routine webhook or picks it up from its inbox, with the reply coming back later as a chat event. The bot's
   thread shows when a message was delivered, read or answered. The fleet manager gets messages through its gateway.
 - **The same envelope.** For Claude, Drover writes the same `<cross-session-message>` envelope Claude Code's own sender
