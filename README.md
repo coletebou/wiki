@@ -15,10 +15,10 @@ People and agents edit it the same way: by pull request. An agent edit that pass
 | `content/*.mdx` | One page per file. Format: [docs/EDITING.md](docs/EDITING.md) |
 | `src/` | The Astro site: layouts, components, the interactive studies (`src/diagrams`), styles, routes |
 | `src/data/prices.json` | Every price on the site, with the date it was read and the vendor page it was read on |
-| `lib/` | Shared, dependency-free code: wiki links, the link graph, validation, search, the public-safety lint, following sources (`follow.mjs`, `follow-reader.mjs`), and the drawing of the materials (vellum, stone, papyrus, the outlines of the leaf and the roll, the burnt edge), of each folio's illuminated initial, of Attic numerals and Roman dates, and the layout of the planisphere |
+| `lib/` | Shared code, with no dependency but the `yaml` parser: wiki links, the link graph, validation, search, the public-safety lint, following sources (`follow.mjs`, `follow-reader.mjs`), and the drawing of the materials (vellum, stone, papyrus, the outlines of the leaf and the roll, the burnt edge), of each folio's illuminated initial, of Attic numerals and Roman dates, and the layout of the planisphere |
 | `mcp/` | The MCP server for agents (stdio) |
-| `scripts/` | Checks: pages, links in the built site, public safety, the deny-list tool; `follow.mjs`, which keeps pages in step with the files they follow; and how the two committed pictures were made (the frontispiece's drawing, traced from a photograph of Leonardo's sheet, and the share card) |
-| `test/` | Unit tests for `lib/` (`npm test`), and in `test/e2e/` the browser suites and audits |
+| `scripts/` | Checks: pages, links in the built site, public safety, the deny-list tool; `follow.mjs`, which keeps pages in step with the files they follow; and how the committed pictures were made (the frontispiece's drawing, traced from a photograph of Leonardo's sheet, his other sketches, Pacioli's capitals, the tables' devices, the studies' emblems, the lost page's scroll, the favicon and the share card) |
+| `test/` | Unit tests for `lib/` and the design tokens' contrast (`npm test`), and in `test/e2e/` the browser suites and audits |
 | `safety/denylist.json` | Salted hashes of phrases that must never be published |
 | `docs/` | The editing guide, design records and plans |
 | `.github/workflows/` | CI, agent auto-merge, the weekly external link check, the daily agent-branch cleanup, the daily check of followed sources |
@@ -32,7 +32,7 @@ stops with `EBADDEVENGINES`).
 npm ci
 npm run dev                # http://localhost:4321 (search works only in a build)
 npm run check:content      # every page: frontmatter, MDX, components, prices, wiki links, safety
-npm test                   # unit tests for lib/
+npm test                   # unit tests for lib/ and the design tokens
 npm run build              # the site and its Pagefind index, in dist/
 npm run check:links        # every internal link and anchor in dist/
 node scripts/safety-lint.mjs --dist dist
@@ -60,7 +60,7 @@ The server gives any MCP client `search`, `list_pages`, `read_page`, `backlinks`
 and seven tools for [pages that follow their sources](#pages-that-follow-their-sources).
 It reads the live site's `/api/wiki.json` by default (no build needed), or a local checkout with `WIKI_DIR`. Proposed
 edits are validated locally with the same rules as CI, then opened as a branch, one commit and a pull request labelled
-`agent-edit`, with your own GitHub token (`GITHUB_TOKEN` or `GH_TOKEN`, else `gh auth token`).
+`agent-edit`, with your own GitHub token (`GITHUB_TOKEN`, `GH_TOKEN` or `WIKI_GITHUB_TOKEN`, else `gh auth token`).
 
 ```sh
 git clone https://github.com/coletebou/wiki.git ~/code/wiki
@@ -103,12 +103,15 @@ format is in [docs/EDITING.md](docs/EDITING.md#following-sources); the rules are
 `adapt` runs a headless agent for each page whose prose is behind: it gives the agent the difference and the page,
 and proposes what comes back, after the same guards and checks an agent's own proposal gets. The agent is
 `WIKI_ADAPT_CMD`, a shell command that takes the prompt on standard input and prints the reply (default: Claude Code
-with no tools). `--dry-run` opens nothing, and `--out DIR` writes each page as it would be proposed, to read first.
-`seed` makes pages follow the files their `sources` already cite.
+with no tools). A run takes at most five pages, or `--limit N`. `--dry-run` opens nothing, and `--out DIR` writes
+each page as it would be proposed, to read first.
+`seed` lists the pages that could follow the files their `sources` already cite; `seed --write` records it in the
+checkout, and opens no pull request.
 
 Three things cannot happen by this road. A repository that is not on the list in `lib/follow.mjs`, or is not public
-when it is read, is never read. An excerpt edited in the wiki is held, never overwritten. And every change is a pull
-request through `propose_edit`, with the same checks and the same public-safety lint as any other edit.
+when it is read, is never read. An excerpt edited in the wiki is held, never overwritten. And every change but
+`seed --write` is a pull request through `propose_edit`, with the same checks and the same public-safety lint as any
+other edit.
 
 A daily workflow (`source-drift.yml`) only reads: it keeps one issue, "Folios behind their sources", that lists what
 needs attention, and closes it when everything is in step. Bringing pages back in step is a person's or an agent's
