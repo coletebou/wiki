@@ -60,3 +60,10 @@ test('a longer fence is not closed by a shorter one inside it', async () => {
     assert.deepEqual(findExcerpts(body).map((e) => e.line), [8], JSON.stringify(eol));
   }
 });
+
+test('headings on CRLF lines are found, so links to them are not reported', () => {
+  const body = '## One\r\n\r\nSee [[#one]] and [[#two]].\r\n\r\n### Two ##\r\n';
+  const graph = buildGraph([page('a', 1, body), page('b', 2, 'See [[a#one]] and [[a#no-such-heading]].\n')]);
+  assert.deepEqual(graph.headings.get('a'), [{ depth: 2, text: 'One', id: 'one' }, { depth: 3, text: 'Two', id: 'two' }]);
+  assert.deepEqual(graph.broken.map((b) => b.raw), ['[[a#no-such-heading]]']);
+});
