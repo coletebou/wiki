@@ -37,3 +37,26 @@ test('an excerpt after a line that starts with a ```code``` span is still found'
   // A real fence still hides what looks like an excerpt inside it.
   assert.equal(findExcerpts(`~~~text\n${excerpt}\n~~~\n`).length, 0);
 });
+
+test('a fence closes on a CRLF line, so links after it are still checked', () => {
+  const body = '```js\r\n[[in-the-fence]]\r\n```\r\n\r\nSee [[no-such-page]].\r\n';
+  assert.deepEqual(buildGraph([page('a', 1, body)]).broken.map((b) => `${b.line} ${b.raw}`), ['5 [[no-such-page]]']);
+});
+
+test('excerpts are told from fenced text on CRLF lines too', async () => {
+  const { findExcerpts } = await import('../lib/follow.mjs');
+  // The one in the fence is hidden; the one after it is seen.
+  const body = '```text\r\n<Excerpt repo="in/fence">\r\n```\r\n\r\n<Excerpt repo="o/r">\r\n';
+  assert.deepEqual(findExcerpts(body).map((e) => e.line), [5]);
+  // The same where only the closing line ends in CRLF.
+  assert.deepEqual(findExcerpts('```text\na\n```\r\n\n<Excerpt repo="o/r">\n').map((e) => e.line), [5]);
+});
+
+test('a longer fence is not closed by a shorter one inside it', async () => {
+  const { findExcerpts } = await import('../lib/follow.mjs');
+  for (const eol of ['\n', '\r\n']) {
+    const body = ['````md', '```', '[[in-the-fence]]', '<Excerpt repo="in/fence">', '````', '', 'See [[no-such-page]].', '<Excerpt repo="o/r">', ''].join(eol);
+    assert.deepEqual(buildGraph([page('a', 1, body)]).broken.map((b) => b.raw), ['[[no-such-page]]'], JSON.stringify(eol));
+    assert.deepEqual(findExcerpts(body).map((e) => e.line), [8], JSON.stringify(eol));
+  }
+});
