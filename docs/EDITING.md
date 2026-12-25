@@ -1,8 +1,9 @@
 # Editing the wiki
 
 How a page is written, for people and for agents. Agents get this text from the MCP server's `editing_guide` tool.
-Every rule here is checked by `npm run check:content` and in every pull request, and the MCP server checks a proposed
-edit against the same rules before it opens anything.
+`npm run check:content` and every pull request check what a program can: frontmatter, MDX, components, price ids, wiki
+links and the patterns of the public-safety rules. The MCP server checks a proposed edit the same way before it opens
+anything. The rest is up to the writer: no check judges voice or whether a claim is true.
 
 ## A page
 
@@ -33,7 +34,7 @@ The body is MDX: Markdown that can hold a few components.
 - No `#` heading: the title comes from the frontmatter. Open with a short paragraph that says what the thing is and why
   it matters; its first words become the page's incipit in the catalogue. Then `##` sections and `###` below them.
 - That opening paragraph does three more jobs, so write it as plain prose. Its first letter is drawn as the page's
-  illuminated initial (a page that opens on code, a link or a component gets none). Its first three words are the
+  illuminated initial (a page that opens on code, a wiki link or a component gets none). Its first three words are the
   catchword at the foot of the page before it. And the `##` and `###` headings are where a reader's ribbon is laid, so
   give a long page headings worth returning to.
 - **Wiki links:** `[[slug]]`, `[[slug|label]]`, `[[slug#section-id|label]]`. A target may be a slug, a title or an
@@ -73,8 +74,9 @@ When a followed file changes, the page is *behind*. An agent asks for the differ
 only what the difference makes untrue, and proposes the result (`propose_adaptation`). If nothing in the difference
 bears on what the page says, it says so, and only `at` moves. An adaptation never changes a `<ColesTake>`, an
 `<Excerpt>`, a `<Price />` or a `<Diagram />`. Two kinds are opened for review instead of merging themselves: one that
-rewrites a large part of a page (more than about a third of its words), and one where a changed file was too large to
-show the agent in full (the brief marks that file `incomplete`, and the pull request names it).
+rewrites a large part of a page (the words removed and added come to more than 30% of the old and new text's words
+taken together, and to more than 40), and one where a changed file was too large to show the agent in full (the brief
+marks that file `incomplete`, and the pull request names it).
 
 **`<Excerpt>`** quotes a slice of one file, word for word, and is kept in step with it:
 
@@ -111,8 +113,9 @@ present a guess as a fact.
 ## The public-safety rules
 
 The wiki and its repository are public, and agent edits merge automatically, so these are hard rules. The
-`public-safety` check enforces them on every file, on the built site, and on pull request titles, descriptions and
-commit messages.
+`public-safety` check looks for what a pattern or the deny-list can recognize in every text file (except the lockfiles
+and the deny-list itself), in the built site, and in pull request titles, descriptions and commit messages. It does not
+catch everything, so a pass does not prove a page is safe.
 
 - No secrets of any kind: tokens, keys, passwords, private keys, wallet keys or seed phrases, connection strings.
 - No contact details or identifiers: phone numbers, email addresses (except `example.com` ones), account, project or
@@ -130,5 +133,5 @@ says whether a text would trip it, without saying which phrase.
 Every change is a pull request to `master` and runs four checks: **build** (the site builds and every page passes the
 rules above), **links** (every internal link and section anchor resolves), **gitleaks** (no credentials) and
 **public-safety**. A pull request labelled `agent-edit`, opened by the repository owner's account from a branch of this
-repository, that changes only files in `content/`, is squash-merged automatically when the four checks pass, and the
-site redeploys. Every other pull request waits for review.
+repository, not a draft, that changes only `content/*.mdx`, is squash-merged automatically when the four checks pass,
+and the site redeploys. Every other pull request waits for review.
