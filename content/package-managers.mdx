@@ -6,7 +6,7 @@ summary: >-
 table: workshop
 folio: 50
 aliases: [npm, bun, pnpm]
-updated: 2026-10-28
+updated: 2026-12-25
 sources:
   - title: npm ci
     url: https://docs.npmjs.com/cli/v11/commands/npm-ci
@@ -38,7 +38,7 @@ anywhere, and pinning the command-line tools on every machine.
 | Lockfile | `package-lock.json` | `pnpm-lock.yaml` | `bun.lock` (text since Bun 1.2) |
 | `node_modules` | Flat, hoisted | Symlinked; only direct dependencies at the top | Isolated for new workspaces, hoisted for single packages |
 | Disk | A full copy per project | One content-addressable store, hard-linked into each project | A global cache |
-| Dependency install scripts | Run by default | Blocked until you allow each package | Not run, except for packages you list as trusted |
+| Dependency install scripts | Run by default | Blocked until you allow each package | Not run, except for packages on Bun's built-in trusted list, or on your own list, which replaces it |
 | Clean CI install | `npm ci` | `pnpm install --frozen-lockfile` | `bun install --frozen-lockfile` or `bun ci` |
 | Workspaces | `workspaces` in `package.json` | `pnpm-workspace.yaml` | `workspaces` in `package.json` |
 
@@ -71,8 +71,9 @@ that package, and by default an install with unreviewed build scripts fails inst
 
 Bun is a JavaScript runtime that also installs packages, runs tests (`bun test`), bundles and runs scripts (`bunx` is
 its `npx`). Its installer is very fast (its own docs claim 25 times faster than `npm install`), it does not run
-dependencies' lifecycle scripts unless the package is listed in `trustedDependencies`, and new workspaces get an
-isolated layout that prevents phantom dependencies too.
+dependencies' lifecycle scripts unless the package is on its built-in list of trusted packages (`bun pm default-trusted`
+prints it) or, once you set `trustedDependencies`, on that list instead, and new workspaces get an isolated layout that
+prevents phantom dependencies too.
 
 Cole's main app is a Bun workspace monorepo: `bun install` at the root, apps and shared packages as workspaces, scripts
 that run inside one workspace with `bun run --cwd <app>`, `bun test` for scripts and infrastructure, and Vitest for the
