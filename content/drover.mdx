@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 38
 aliases: [Drover daemon, truth file]
-updated: 2026-12-21
+updated: 2026-12-25
 sources:
   - title: Drover (GitHub)
     url: https://github.com/coletebou/drover
@@ -21,7 +21,7 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [skills/drover/SKILL.md, web/README.md]
-    at: 5dfcfc4d65e79e47f92a4f469944b556bbf1ed59
+    at: 8bca056b9337fa699dae86cb00eef9d967bf8a9c
 ---
 
 Drover is the control plane for Cole's [[agent-fleet|agent fleet]]. A small daemon runs on every machine, sees
@@ -134,6 +134,10 @@ links with `appendNotes` and `addLinks` in one call.
   class when the target has it. A unique tmux window name can also resolve to the running Claude session in that window.
   Slash commands sent through the inbox arrive as ordinary messages. Drover warns you to use `drover_tmux_send` to
   run the command in the pane.
+  Drover also polls `claude agents` with `CLAUDE_CODE_SIMPLE=1` to leave the Claude login alone. Concurrent
+  `sessions.list` calls in the same process share one poll, and the result is kept for a minute, including an empty
+  result after a failure. Background sessions can show up a minute late. Pass `fresh: true` to `sessions.list`
+  to poll again. The daemon and each `drover rpc` process keep their own cache.
 - **Codex.** The daemon owns one read-only `codex app-server` per host and reads threads through it; messages to a
   terminal thread go through `codex queue`. When looking up a session by id, Drover checks Claude, the OpenClaw manager,
   Hermes and Antigravity before asking Codex for its thread list. It waits for the list for up to five seconds by default
