@@ -6,7 +6,7 @@ summary: >-
 table: shell
 folio: 22
 aliases: [caffeinate, htop, ncdu]
-updated: 2026-10-28
+updated: 2026-12-25
 sources:
   - title: caffeinate(8) manual
     url: https://keith.github.io/xcode-man-pages/caffeinate.8.html
@@ -121,7 +121,7 @@ without opening anything interactive, which also makes them easy for an agent to
 Both note a common trap: the `%CPU` that `ps` reports is an average over the process's whole life, not what it is doing
 this second. For a live view, use htop or `top`.
 
-For agents specifically, two more tools do the cleanup. `claude-orphans` and `cko` find and stop Claude Code sessions
+For agents specifically, three more tools do the cleanup. `claude-orphans` and `cko` find and stop Claude Code sessions
 whose terminal went away (see [[yu#cleaning-up-orphans|cleaning up orphans]]), and [[cc-park]] parks idle sessions to
 free their memory without losing them.
 
