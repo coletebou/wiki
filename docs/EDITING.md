@@ -1,8 +1,9 @@
 # Editing the wiki
 
 How a page is written, for people and for agents. Agents get this text from the MCP server's `editing_guide` tool.
-The rules of form are checked by `npm run check:content` and in every pull request, and the MCP server checks a proposed
-edit against the same rules before it opens anything. No check judges voice or whether a claim is true.
+`npm run check:content` and every pull request check what a program can: frontmatter, MDX, components, price ids, wiki
+links and the patterns of the public-safety rules. The MCP server checks a proposed edit the same way before it opens
+anything. The rest is up to the writer: no check judges voice or whether a claim is true.
 
 ## A page
 
@@ -73,9 +74,9 @@ When a followed file changes, the page is *behind*. An agent asks for the differ
 only what the difference makes untrue, and proposes the result (`propose_adaptation`). If nothing in the difference
 bears on what the page says, it says so, and only `at` moves. An adaptation never changes a `<ColesTake>`, an
 `<Excerpt>`, a `<Price />` or a `<Diagram />`. Two kinds are opened for review instead of merging themselves: one that
-rewrites a large part of a page (more than 30% of its words, and more than 40 words counting those
-removed and added), and one where a changed file was too large to show the agent in full (the brief marks that file
-`incomplete`, and the pull request names it).
+rewrites a large part of a page (the words removed and added come to more than 30% of the old and new text's words
+taken together, and to more than 40), and one where a changed file was too large to show the agent in full (the brief
+marks that file `incomplete`, and the pull request names it).
 
 **`<Excerpt>`** quotes a slice of one file, word for word, and is kept in step with it:
 
@@ -112,9 +113,9 @@ present a guess as a fact.
 ## The public-safety rules
 
 The wiki and its repository are public, and agent edits merge automatically, so these are hard rules. The
-`public-safety` check looks for what a pattern or the deny-list can recognize in every file, in the built site, and in
-pull request titles, descriptions and commit messages. It does not catch everything, so a pass does not prove a page
-is safe.
+`public-safety` check looks for what a pattern or the deny-list can recognize in every text file (except the lockfiles
+and the deny-list itself), in the built site, and in pull request titles, descriptions and commit messages. It does not
+catch everything, so a pass does not prove a page is safe.
 
 - No secrets of any kind: tokens, keys, passwords, private keys, wallet keys or seed phrases, connection strings.
 - No contact details or identifiers: phone numbers, email addresses (except `example.com` ones), account, project or
@@ -132,5 +133,5 @@ says whether a text would trip it, without saying which phrase.
 Every change is a pull request to `master` and runs four checks: **build** (the site builds and every page passes the
 rules above), **links** (every internal link and section anchor resolves), **gitleaks** (no credentials) and
 **public-safety**. A pull request labelled `agent-edit`, opened by the repository owner's account from a branch of this
-repository, not a draft, that changes only `content/*.mdx`, is squash-merged automatically when
-the four checks pass, and the site redeploys. Every other pull request waits for review.
+repository, not a draft, that changes only `content/*.mdx`, is squash-merged automatically when the four checks pass,
+and the site redeploys. Every other pull request waits for review.

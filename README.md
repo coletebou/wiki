@@ -17,7 +17,7 @@ People and agents edit it the same way: by pull request. An agent edit that pass
 | `src/data/prices.json` | Every price on the site, with the date it was read and the vendor page it was read on |
 | `lib/` | Shared code, with no dependency but the `yaml` parser: wiki links, the link graph, validation, search, the public-safety lint, following sources (`follow.mjs`, `follow-reader.mjs`), and the drawing of the materials (vellum, stone, papyrus, the outlines of the leaf and the roll, the burnt edge), of each folio's illuminated initial, of Attic numerals and Roman dates, and the layout of the planisphere |
 | `mcp/` | The MCP server for agents (stdio) |
-| `scripts/` | Checks: pages, links in the built site, public safety, the deny-list tool; `follow.mjs`, which keeps pages in step with the files they follow; and how the committed pictures were made (the frontispiece's drawing, traced from a photograph of Leonardo's sheet, his other sketches, Pacioli's capitals, the tables' devices, the studies' emblems, the favicon and the share card) |
+| `scripts/` | Checks: pages, links in the built site, public safety, the deny-list tool; `follow.mjs`, which keeps pages in step with the files they follow; and how the committed pictures were made (the frontispiece's drawing, traced from a photograph of Leonardo's sheet, his other sketches, Pacioli's capitals, the tables' devices, the studies' emblems, the lost page's scroll, the favicon and the share card) |
 | `test/` | Unit tests for `lib/` and the design tokens' contrast (`npm test`), and in `test/e2e/` the browser suites and audits |
 | `safety/denylist.json` | Salted hashes of phrases that must never be published |
 | `docs/` | The editing guide, design records and plans |
