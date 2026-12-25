@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 33
 aliases: [cross-session messaging, peer messages]
-updated: 2026-12-21
+updated: 2026-12-25
 sources:
   - title: Message your other Claude Code sessions
     url: https://code.claude.com/docs/en/cross-session-messaging
@@ -19,7 +19,7 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [skills/drover/SKILL.md, web/README.md]
-    at: 5dfcfc4d65e79e47f92a4f469944b556bbf1ed59
+    at: 8bca056b9337fa699dae86cb00eef9d967bf8a9c
   - repo: coletebou/dx
     paths: [docs/workflow/briefs.md]
     at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
@@ -169,6 +169,10 @@ These come from Cole's rules and the Drover skill:
   reason. If no Claude session matches by id or name, Drover can use an exact tmux window name when it identifies
   one running Claude session. If two running sessions match by window name, the lookup fails. If Drover skipped a
   Claude registry file written in the last ten seconds, it rereads the registry once before reporting a miss.
+- **Background sessions can show up a minute late.** Drover runs `claude agents` with `CLAUDE_CODE_SIMPLE=1` so
+  listing sessions leaves the Claude login alone. Concurrent `sessions.list` calls in the same process share one
+  run, and Drover keeps its result for a minute, including an empty result after a failure. Pass `fresh: true`
+  to `sessions.list` to run the poll again.
 - **Slash commands arrive as text.** When a Drover message to a Claude inbox starts with `/`, it still arrives as a
   user message and the result includes a `warning`. Slash commands go through the pane with `drover_tmux_send`.
 - **Containers and WSL are separate worlds.** A session in a container cannot reach one on the host, and a WSL session
