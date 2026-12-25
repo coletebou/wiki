@@ -29,3 +29,11 @@ test('aliases that are no list are reported, not thrown on or read letter by let
     assert.deepEqual(msgs, ['[[t]]: no page named "t"', 'aliases must be a list of names'], JSON.stringify(aliases));
   }
 });
+
+test('an excerpt after a line that starts with a ```code``` span is still found', async () => {
+  const { findExcerpts } = await import('../lib/follow.mjs');
+  const excerpt = '<Excerpt repo="o/r" path="a.txt" from="a" to="b" at="0000000000000000000000000000000000000000" hash="0000000000000000">\n\n```text\na\n```\n\n</Excerpt>';
+  assert.equal(findExcerpts(`\`\`\`tmux\`\`\` starts it.\n\n${excerpt}\n`).length, 1);
+  // A real fence still hides what looks like an excerpt inside it.
+  assert.equal(findExcerpts(`~~~text\n${excerpt}\n~~~\n`).length, 0);
+});
