@@ -4,7 +4,7 @@ summary: The wiki's MCP server lets any agent search, read and follow backlinks 
 table: library
 folio: 3
 aliases: [wiki mcp, the wiki's mcp, propose_edit, agent edits, following sources]
-updated: 2026-12-07
+updated: 2026-12-25
 sources:
   - title: Model Context Protocol specification
     url: https://modelcontextprotocol.io/specification
@@ -35,14 +35,15 @@ Cole asked for exactly that: a public wiki, an MCP so agents can edit it, and au
 
 Seven more tools keep pages in step with the files they describe: see [[#pages-that-follow-their-sources|pages that follow their sources]].
 
-The read tools are marked read-only in MCP terms, so a client can allow them without asking. `propose_edit` is the one that writes, and it writes only to GitHub, through a pull request.
+The read tools are marked read-only in MCP terms, so a client can allow them without asking. `propose_edit` is the one of these six that writes, and it writes only to GitHub, through a pull request.
 
 ## Setting it up
 
-The server runs on your machine over stdio and needs Node.js 20 or later. Clone the repository and install the server's few dependencies (the site's are not needed):
+The server runs on your machine over stdio and needs Node.js 22.22.2+ or 24.15+, and npm 12, which Node does not bundle yet. Clone the repository and install the server's few dependencies (the site's are not needed):
 
 ```sh
 git clone https://github.com/coletebou/wiki.git ~/code/wiki
+npm install -g npm@12
 npm --prefix ~/code/wiki/mcp install
 ```
 
@@ -60,7 +61,7 @@ command = "node"
 args = ["/home/you/code/wiki/mcp/server.mjs"]
 ```
 
-By default the server reads the live site's `/api/wiki.json`, a single file with every page's source, so there is nothing to build and reads are always one fetch away. `WIKI_DIR` points it at a local checkout instead. Proposing edits needs GitHub credentials: the server uses `GITHUB_TOKEN` or `GH_TOKEN` from its environment, and otherwise asks the `gh` [[clis|CLI]] for the token it is logged in with. The token never appears in any tool's output.
+By default the server reads the live site's `/api/wiki.json`, a single file with every page's source, so there is nothing to build and reads are always one fetch away. `WIKI_DIR` points it at a local checkout instead. Proposing edits needs GitHub credentials: the server uses `GITHUB_TOKEN`, `GH_TOKEN` or `WIKI_GITHUB_TOKEN` from its environment, in that order, and otherwise asks the `gh` [[clis|CLI]] for the token it is logged in with. The token never appears in any tool's output.
 
 ## How an edit becomes a page
 
@@ -75,7 +76,7 @@ The result is that an agent with Cole's credentials can fix a typo or add a sect
 
 ## The public-safety rules
 
-The site and its repository are public, and agent edits merge without a human, so some rules are hard. The `public-safety` check enforces them on every file in the repository, on the built site, and on every pull request's title, description and commit messages, and the MCP server checks a proposal against them before it sends anything, so a violation never even reaches GitHub.
+The site and its repository are public, and agent edits merge without a human, so some rules are hard. The `public-safety` check looks for violations in every text file in the repository except the lockfiles and its own deny-list, in the text files of the built site, and in every pull request's title, description, branch name and commit messages, and the MCP server checks a proposal against them before it sends anything, so a violation never even reaches GitHub.
 
 - **No secrets:** tokens, keys, passwords, private keys, wallet keys or seed phrases, connection strings.
 - **No contact details or identifiers:** phone numbers, email addresses other than `example.com` ones, account and project ids, wallet addresses, home directories with a user name in them.

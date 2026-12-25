@@ -6,7 +6,7 @@ summary: >-
 table: workshop
 folio: 48
 aliases: [tests, test suites]
-updated: 2026-12-02
+updated: 2026-12-25
 sources:
   - title: Review before ship, verification before done (dx docs)
     url: https://github.com/coletebou/dx/blob/master/docs/workflow/review.md
@@ -82,7 +82,7 @@ git worktree add --detach ../control <fix-sha>^                    # the code be
 git -C ../control restore --source <fix-sha> -- tests/new.test.ts  # only the new test
 (cd ../control && <run that one test>)                            # must FAIL, on the expected assertion
 (cd <fix checkout> && <run that one test>)                        # must pass
-git worktree remove ../control
+git worktree remove --force ../control                             # the restored test makes a plain remove refuse
 ```
 
 Record both results. A test that passes on the old code tests nothing, however well it reads. (More on the worktree

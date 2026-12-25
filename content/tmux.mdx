@@ -6,7 +6,7 @@ summary: >-
 table: shell
 folio: 11
 aliases: [terminal multiplexer]
-updated: 2026-12-02
+updated: 2026-12-25
 sources:
   - title: tmux(1) manual
     url: https://man.openbsd.org/tmux.1
@@ -145,9 +145,10 @@ this to copy a whole pane's history in one keystroke.
 
 A tmux server lives in memory. A reboot ends it, and with it every window. Three pieces put things back.
 
-**tmux-resurrect** saves every session, window, pane, working directory and the visible pane contents, with prefix
-<kbd>Ctrl</kbd>+<kbd>s</kbd>, and restores them with prefix <kbd>Ctrl</kbd>+<kbd>r</kbd>. **tmux-continuum** saves
-automatically every 15 minutes. Cole leaves continuum's automatic restore off: restoring is a deliberate step.
+**tmux-resurrect** saves every session, window, pane and working directory with prefix
+<kbd>Ctrl</kbd>+<kbd>s</kbd>, and restores them with prefix <kbd>Ctrl</kbd>+<kbd>r</kbd>. Cole's config also turns on
+saving each pane's contents, scrollback included. **tmux-continuum** saves automatically every 15 minutes. Cole leaves
+continuum's automatic restore off: restoring is a deliberate step.
 
 **The agent hooks** are Cole's addition. Resurrect knows that a pane was running `claude`, but not which conversation.
 Two scripts close that gap:

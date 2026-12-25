@@ -6,7 +6,7 @@ summary: >-
 table: workshop
 folio: 42
 aliases: [git habits, gitleaks hooks]
-updated: 2026-10-28
+updated: 2026-12-25
 sources:
   - title: git-config(1)
     url: https://git-scm.com/docs/git-config
@@ -102,7 +102,7 @@ repository on every machine. Some highlights, copied from it:
 |---|---|
 | `push.autoSetupRemote` | The first `git push` of a new branch sets its upstream; no `-u` dance |
 | `pull.rebase`, `pull.autoStash` | Pulls replay your commits on top instead of making merge commits, even with a dirty tree |
-| `fetch.prune`, `fetch.pruneTags` | Branches and tags deleted on the remote disappear locally |
+| `fetch.prune`, `fetch.pruneTags` | Remote-tracking branches (`origin/…`) deleted on the remote disappear locally, and so does any tag the remote lacks, including one you never pushed; local branches stay |
 | `rebase.autoSquash`, `rebase.updateRefs` | `fixup!` commits fold in automatically; stacked branches move together |
 | `rerere.enabled` | Git remembers how you resolved a conflict and reuses it |
 | `diff.algorithm = histogram`, `diff.colorMoved = zebra` | Cleaner diffs, with moved lines shown as moved |
