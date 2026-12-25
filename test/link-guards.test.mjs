@@ -67,3 +67,12 @@ test('headings on CRLF lines are found, so links to them are not reported', () =
   assert.deepEqual(graph.headings.get('a'), [{ depth: 2, text: 'One', id: 'one' }, { depth: 3, text: 'Two', id: 'two' }]);
   assert.deepEqual(graph.broken.map((b) => b.raw), ['[[a#no-such-heading]]']);
 });
+
+test('a code span ends at a blank line on CRLF pages too, so stray backticks hide no links', async () => {
+  const { plainText } = await import('../lib/text.mjs');
+  for (const eol of ['\n', '\r\n']) {
+    const body = ['A stray ` tick.', '', 'See [[gone|the page]].', '', 'Another ` tick.', ''].join(eol);
+    assert.deepEqual(buildGraph([page('a', 1, body)]).broken.map((b) => `${b.line} ${b.raw}`), ['3 [[gone|the page]]'], JSON.stringify(eol));
+    assert.equal(plainText(body), 'A stray tick. See the page. Another tick.', JSON.stringify(eol));
+  }
+});
