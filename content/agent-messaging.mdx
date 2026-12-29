@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 33
 aliases: [cross-session messaging, peer messages]
-updated: 2026-12-25
+updated: 2026-12-29
 sources:
   - title: Message your other Claude Code sessions
     url: https://code.claude.com/docs/en/cross-session-messaging
@@ -19,7 +19,7 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [skills/drover/SKILL.md, web/README.md]
-    at: 8bca056b9337fa699dae86cb00eef9d967bf8a9c
+    at: b586966261c1a771720099a019d7ef2b0a9f0aef
   - repo: coletebou/dx
     paths: [docs/workflow/briefs.md]
     at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
@@ -96,14 +96,19 @@ drover op sessions.message '{"host":"<fleet-alias>","id":"schema-reader","text":
   fails before the request can be sent, Drover can keep the message in the sender's mailbox and return `queued: true`
   with a `mailbox` id. The receiving daemon collects messages under the aliases in `DROVER_MAILBOX_PULL` and tries
   each delivery once. Messages are eligible for collection for seven days. Timeouts, errors returned by the receiving
-  host, and sends to Grok bots or the fleet manager skip the mailbox. If the target is missing and the cached board
-  shows it live on another machine, the error names the session and tells you which `host` to resend to.
+  host, and sends to Grok bots or the fleet manager skip the mailbox. If you omit `host` and the target is missing
+  locally, Drover checks the cached board. If exactly one other machine shows the session live by full id or exact
+  name and its row was read within the last two minutes, Drover forwards the message and reports `routedTo`.
+  An id prefix, multiple matches, or an old or undated row can still give you an error that names the session and
+  tells you which `host` to resend to. A miss on an explicitly chosen host can give you the same hint.
 - **Across engines.** An interactive Claude session gets the message in its inbox socket, a Codex thread in a terminal
   through `codex queue`, a headless session through the daemon that holds it, and a Hermes session through its gateway.
   A message to Hermes can answer a pending question. Approval choices go through `sessions.answer`. A live Antigravity
-  session appears in `drover_sessions` under `antigravity`. `drover_send` finds its tmux pane by matching the session's
-  process to the pane's own process or to the terminal's foreground job while the pane shows `agy`. This covers `agy`
-  typed into the pane's shell or started by a launcher. A stopped or background job has no pane for delivery.
+  session appears in `drover_sessions` under `antigravity`. On macOS, Drover gets the session's process id from `lsof`
+  on the presence files and reads its output even when unopened files make `lsof` exit with status 1.
+  `drover_send` finds its tmux pane by matching the session's process to the pane's own process or to the terminal's
+  foreground job while the pane shows `agy`. This covers `agy` typed into the pane's shell or started by a launcher.
+  A stopped or background job has no pane for delivery.
   `drover_send` refuses to paste over a dialog. `sessions.answer` handles the dialog. A Grok bot gets the message through
   its Routine webhook or picks it up from its inbox, with the reply coming back later as a chat event. The bot's
   thread shows when a message was delivered, read or answered. The fleet manager gets messages through its gateway.
