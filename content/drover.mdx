@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 38
 aliases: [Drover daemon, truth file]
-updated: 2026-12-25
+updated: 2026-12-29
 sources:
   - title: Drover (GitHub)
     url: https://github.com/coletebou/drover
@@ -21,7 +21,7 @@ sources:
 follows:
   - repo: coletebou/drover
     paths: [skills/drover/SKILL.md, web/README.md]
-    at: 8bca056b9337fa699dae86cb00eef9d967bf8a9c
+    at: b586966261c1a771720099a019d7ef2b0a9f0aef
 ---
 
 Drover is the control plane for Cole's [[agent-fleet|agent fleet]]. A small daemon runs on every machine, sees
@@ -143,8 +143,10 @@ links with `appendNotes` and `addLinks` in one call.
   Hermes and Antigravity before asking Codex for its thread list. It waits for the list for up to five seconds by default
   (`DROVER_CODEX_LOOKUP_MS`, default `5000`) and skips the Codex lookup for 15 seconds after a timeout or failure.
 - **Antigravity CLI.** Drover reads agy's conversation summaries and transcript, including the last reply. A session
-  is live while agy holds its presence lock, and busy while a turn or background task is running. Drover matches the
-  live process id to agy running as the pane's own command or as its foreground job while the pane shows agy. The
+  is live while agy holds its presence lock, and busy while a turn or background task is running. On macOS, one `lsof`
+  call over the presence files finds the process ids. Drover uses its output even when `lsof` exits with code 1
+  because some files are no longer open, and maps the reported real paths back to the paths it asked for. Drover matches
+  the live process id to agy running as the pane's own command or as its foreground job while the pane shows agy. The
   foreground match covers agy typed into the pane's shell or started by a launcher. The session list can fall back
   to a lone agy pane in the same working directory. Sending and answering require a live match by process id.
   `drover_send` checks for dialogs before pasting, and `drover_sessions_answer` sends a key to a dialog in that pane.
@@ -152,8 +154,11 @@ links with `appendNotes` and `addLinks` in one call.
 - **Any tmux pane.** Read the screen, send keys or text. A paste into a pane that shows a dialog is refused unless
   forced, because the Enter at the end of a paste would pick whatever option is selected.
 
-If the requested machine has no matching session and the cached board shows it live elsewhere, the send error
-says which host to use when you resend. A lookup also retries once if it skipped a recently written Claude Code
+If a send omits `host` and the session is missing locally, Drover forwards it when the cached board shows a live
+match by full id or exact name on exactly one other host. The row must have been read within the last two minutes,
+measured by `asOf`, and the result names the route in `routedTo`. Multiple candidates, an id prefix, or an older or
+undated row leave the caller with an error that points to the host to use when resending. A send with an explicit
+`host` that misses can also return that hint. A lookup also retries once if it skipped a recently written Claude Code
 registry file.
 
 If SSH cannot reach the target machine, the sender can keep the session message in a mailbox. The receiving daemon
