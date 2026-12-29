@@ -6,7 +6,7 @@ summary: >-
 table: automata
 folio: 32
 aliases: [record ids, turn ids]
-updated: 2026-12-08
+updated: 2026-12-29
 sources:
   - title: Claude Code sessions (where transcripts are stored)
     url: https://code.claude.com/docs/en/sessions
@@ -22,7 +22,7 @@ follows:
     at: 0e72bfd8fe99551d6aa5458973256a16bf6eb181
   - repo: coletebou/drover
     paths: [web/README.md]
-    at: 8bca056b9337fa699dae86cb00eef9d967bf8a9c
+    at: b586966261c1a771720099a019d7ef2b0a9f0aef
 ---
 
 Every prompt Cole types into an agent gets an exact, permanent id: the record id of that turn in the session's
@@ -129,9 +129,11 @@ the summary for Cole's instructions.
 
 Drover records sends as `message` events with their own time-ordered ids, the sender (`actor`), the target and the
 delivery result. If the connection fails and Drover queues the message in its mailbox, the event records
-`delivery.queued: true` and `delivery.via: "mailbox"`. If Drover cannot find the session, the send fails before a
-message event is written. When the board has a live match on another machine, the error tells the sender where to
-retry.
+`delivery.queued: true` and `delivery.via: "mailbox"`. When a send leaves out `host` and Drover cannot find the
+session locally, it forwards the message if board rows read within the last two minutes show a live match by full
+id or exact name on exactly one other machine. The send result reports the route in `routedTo`. If Drover still
+cannot find the session, the send fails before a message event is written. When the board shows possible matches
+elsewhere, the error tells the sender where to retry with `host`.
 
 A message delivered through Claude's inbox arrives as a peer turn from `drover (<actor>)`, so the transcript says
 who relayed it. If the text starts with `/`, the send result adds a `warning` that it arrived as plain text. To run
