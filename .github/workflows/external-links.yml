@@ -14,7 +14,7 @@ jobs:
   external-links:
     name: external-links
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,9 +39,12 @@ jobs:
       # Many links go to the same few hosts (GitHub, Cloudflare), which answer a burst from one address with
       # 503s and dropped streams: two requests a host at a time, half a second apart, and a longer wait
       # before each retry.
+      # www.gnu.org does not answer GitHub's runners (every try times out), though the page loads elsewhere,
+      # so its links are skipped here and have to be checked by hand.
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        id: lychee
         with:
-          fail: true
+          fail: false
           args: >-
             --no-progress --max-concurrency 4 --max-retries 3 --retry-wait-time 5 --timeout 60
             --host-concurrency 2 --host-request-interval 500ms
@@ -49,4 +52,12 @@ jobs:
             --scheme https --scheme http
             --accept '200..=299,403,429'
             --exclude '^https://wiki\.coletebou\.com'
+            --exclude '^https://www\.gnu\.org/'
             'dist/**/*.html'
+      # A passing 503 or a slow site failed whole runs, so only links that still fail minutes later count.
+      - name: Check the broken links again
+        if: steps.lychee.outputs.exit_code != '0'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EXIT_CODE: ${{ steps.lychee.outputs.exit_code }}
+        run: scripts/recheck-links.sh lychee/out.md "$EXIT_CODE"
